@@ -112,7 +112,7 @@ node .agents/skills/douyin-cookie/check.mjs "https://v.douyin.com/新视频链�
 | `解析失败，视频可能已删除或账号登录态已过期` | cookie 过期 | 走上面的续期流程 |
 | 日志 `[douyin] 未配置 DY_COOKIES` | 环境变量丢了/名字写错 | 重新 `vercel env add` |
 | 日志 `[douyin] 缓存不可用` | Upstash 抖动 | 不用管，会自动降级为直接解析，只是慢 |
-| 函数超时（504） | 浏览器冷启动慢 | 已配 `maxDuration: 120`；持续超时再排查 |
+| 函数超时（504） | 浏览器冷启动慢 | 已配 `maxDuration: 180`；持续超时再排查 |
 | 换了 cookie 仍失败 | 账号被风控/异地登录 | 换个小号重试 |
 
 ## 背景：为什么必须用浏览器 + 登录（别重新踩一遍）
