@@ -247,12 +247,12 @@ export const tools: Tool[] = [
   {
     id: 'video-unwatermark',
     name: '视频去水印',
-    description: '抖音/B站/TikTok 无水印下载，支持多平台',
+    description: '抖音（视频/图文）、B站无水印下载，快手/小红书支持第三方工具跳转',
     icon: '🎬',
     category: 'life',
     path: '/tools/video-unwatermark',
-    tags: ['视频', '去水印', '抖音', 'bilibili', '下载', '无水印', '短视频'],
-    keywords: ['下载视频', '保存视频', '视频保存', '抖音下载', 'b站下载', '短视频下载', '搬运'],
+    tags: ['视频', '去水印', '抖音', 'bilibili', 'B站', '快手', '小红书', '下载', '无水印', '短视频'],
+    keywords: ['下载视频', '保存视频', '视频保存', '抖音下载', 'b站下载', '快手去水印', '小红书去水印', '图文去水印', '短视频下载', '搬运'],
   },
   {
     id: 'fast-download',

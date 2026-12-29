@@ -17,15 +17,13 @@ interface ParseResult {
   error?: string;
   fallbackUrl?: string;
   supportedPlatforms?: string[];
-  browserFallback?: boolean;
-  warning?: string;
 }
 
 const PLATFORM_NAMES: Record<string, string> = {
   douyin: '抖音',
   bilibili: 'B站',
   kuaishou: '快手',
-  tiktok: 'TikTok',
+  xiaohongshu: '小红书',
   unknown: '未知平台',
 };
 
@@ -35,7 +33,6 @@ export default function VideoUnwatermarkPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ParseResult | null>(null);
   const [copied, setCopied] = useState(false);
-  const [forceBrowser, setForceBrowser] = useState(false);
 
   const handleParse = useCallback(async () => {
     if (!url.trim()) return;
@@ -47,7 +44,7 @@ export default function VideoUnwatermarkPage() {
       const res = await fetch('/api/video-parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: url.trim(), forceBrowser }),
+        body: JSON.stringify({ url: url.trim() }),
       });
       const data = await res.json();
       setResult(data);
@@ -60,7 +57,7 @@ export default function VideoUnwatermarkPage() {
     } finally {
       setLoading(false);
     }
-  }, [url, forceBrowser]);
+  }, [url]);
 
   const handleCopyUrl = useCallback(() => {
     if (result?.videoUrl) {
@@ -93,7 +90,7 @@ export default function VideoUnwatermarkPage() {
 
   const handleDownloadVideo = useCallback(async () => {
     if (!result?.videoUrl) return;
-    // 用 a 标签 + no-referrer: 浏览器不发 Referer，TikTok CDN 放行
+    // 用 a 标签 + no-referrer 触发下载，避免部分平台 CDN 校验 Referer
     // download 属性触发另存为，不受 CORS 限制
     const a = document.createElement('a');
     a.href = result.videoUrl;
@@ -104,13 +101,6 @@ export default function VideoUnwatermarkPage() {
     a.click();
     document.body.removeChild(a);
   }, [result]);
-
-  const handleOpenTikTok = useCallback(() => {
-    // 用原始用户输入的链接跳转到 TikTok 页面，方便 AIX 插件或手动查看
-    if (url) {
-      window.open(url, '_blank');
-    }
-  }, [url]);
 
   const [pasteError, setPasteError] = useState(false);
 
@@ -163,7 +153,7 @@ export default function VideoUnwatermarkPage() {
         {/* 输入区域 */}
         <div className="glass-card p-6 mb-6 animate-fade-in">
           <h2 className="text-base font-semibold text-white mb-1">粘贴视频链接</h2>
-          <p className="text-sm text-white/40 mb-4">支持抖音、TikTok、B站等平台的分享链接</p>
+          <p className="text-sm text-white/40 mb-4">支持抖音（视频/图文）、B站视频无水印解析，快手与小红书支持跳转第三方工具</p>
 
           <div className="flex gap-2">
             <div className="flex-1 relative">
@@ -223,31 +213,6 @@ export default function VideoUnwatermarkPage() {
               ))}
           </div>
 
-          {/* 浏览器直连模式开关 */}
-          <div className="flex items-center gap-2 mt-3">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={forceBrowser}
-              onClick={() => setForceBrowser(!forceBrowser)}
-              className={`relative w-10 h-5 rounded-full transition-colors ${
-                forceBrowser ? 'bg-[#fb6400]' : 'bg-white/10'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                  forceBrowser ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
-            <span className="text-xs text-white/40">
-              浏览器直连模式
-            </span>
-            {forceBrowser && (
-              <span className="text-xs text-yellow-400/60">（跳过服务端 API，直接从 TikTok 页面解析）</span>
-            )}
-          </div>
-
           {/* 粘贴失败提示 */}
           {pasteError && (
             <div className="mt-2 px-3 py-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-yellow-400 text-xs animate-fade-in">
@@ -276,21 +241,6 @@ export default function VideoUnwatermarkPage() {
                     </p>
                   </div>
                 </div>
-
-                {/* 浏览器直连模式的警告 */}
-                {result.browserFallback && (
-                  <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4 mb-4">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-yellow-400 text-lg">⚠️</span>
-                      <span className="text-yellow-400 text-sm font-semibold">
-                        {result.warning || '服务端 API 额度已用完'}
-                      </span>
-                    </div>
-                    <p className="text-yellow-400/60 text-xs ml-6">
-                      已改用页面直连模式，请确认代理已开启，然后点击下方按钮下载
-                    </p>
-                  </div>
-                )}
 
                 {/* 视频标题 */}
                 {result.title && (
@@ -346,27 +296,6 @@ export default function VideoUnwatermarkPage() {
                         🖼️ 下载图片 {result.imageUrls!.length > 1 ? `${i + 1}` : ''}
                       </button>
                     ))
-                  ) : result.browserFallback ? (
-                    <>
-                      <button
-                        onClick={handleDownloadVideo}
-                        className="flex-1 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white font-medium rounded-xl text-center shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all active:scale-[0.98]"
-                      >
-                        🔄 浏览器直连下载
-                      </button>
-                      <button
-                        onClick={handleOpenTikTok}
-                        className="px-4 py-3 bg-white/5 border border-white/10 text-white/60 hover:text-[#fb6400] hover:border-[#fb6400]/30 rounded-xl transition-all"
-                      >
-                        📺 TikTok
-                      </button>
-                      <button
-                        onClick={handleCopyUrl}
-                        className="px-4 py-3 bg-white/5 border border-white/10 text-white/60 hover:text-[#fb6400] hover:border-[#fb6400]/30 rounded-xl transition-all"
-                      >
-                        {copied ? '✓' : '📋'}
-                      </button>
-                    </>
                   ) : (
                     <>
                       <button
@@ -389,10 +318,6 @@ export default function VideoUnwatermarkPage() {
                 {result.type === 'images' ? (
                   <p className="text-xs text-white/30 mt-3 text-center">
                     图文作品由平台提供静态图片，下载为 WebP 格式
-                  </p>
-                ) : result.browserFallback ? (
-                  <p className="text-xs text-white/30 mt-3 text-center">
-                    浏览器直连模式：从 TikTok 页面提取链接后直接下载，请确保代理已开启
                   </p>
                 ) : (
                   <p className="text-xs text-white/30 mt-3 text-center">
@@ -422,8 +347,8 @@ export default function VideoUnwatermarkPage() {
                 {/* 提示信息 */}
                 <div className="mt-4 bg-white/5 rounded-xl p-4">
                   <p className="text-sm text-white/60 mb-3">
-                    {result.platform === 'kuaishou'
-                      ? '该平台暂不支持自动解析，请使用第三方工具。'
+                    {result.platform === 'kuaishou' || result.platform === 'xiaohongshu'
+                      ? '该平台暂不支持自动解析，请点击下方按钮前往第三方工具处理。'
                       : '服务端解析失败，可以尝试第三方工具。'}
                   </p>
                   {result.fallbackUrl && (
@@ -446,12 +371,10 @@ export default function VideoUnwatermarkPage() {
         <div className="glass-card p-6 mt-6 animate-slide-up" style={{ animationDelay: '100ms' }}>
           <h3 className="text-white font-semibold mb-3">💡 使用说明</h3>
           <ul className="space-y-2 text-white/50 text-sm">
-            <li>• 打开抖音/TikTok/B站等APP，点击分享按钮，复制视频链接</li>
+            <li>• 打开抖音/B站/快手/小红书等 APP，点击分享按钮，复制作品链接</li>
             <li>• 粘贴链接到上方输入框，点击解析</li>
-            <li>• 解析成功后点击下载按钮保存无水印视频</li>
-            <li>• 目前支持：抖音、TikTok、B站（服务端解析）</li>
-            <li>• TikTok API 额度用完时自动切换浏览器直连模式，请确保代理已开启</li>
-            <li>• 快手会自动推荐第三方工具</li>
+            <li>• 抖音（视频/图文）与 B站（视频）支持站内直接解析并保存无水印内容</li>
+            <li>• 快手、小红书链接会自动识别并提供第三方去水印工具跳转入口</li>
             <li>• 请尊重原创作者版权，仅供个人学习参考使用</li>
           </ul>
         </div>

@@ -13,8 +13,6 @@ interface ParseResult {
   author?: string;
   error?: string;
   fallbackUrl?: string;
-  browserFallback?: boolean;
-  warning?: string;
 }
 
 // 每 IP 每分钟最多 10 次。
@@ -26,7 +24,7 @@ function detectPlatform(url: string): string | null {
   if (/douyin\.com|iesdouyin\.com/.test(url)) return 'douyin';
   if (/bilibili\.com|b23\.tv/.test(url)) return 'bilibili';
   if (/kuaishou\.com|v\.kuaishou\.com/.test(url)) return 'kuaishou';
-  if (/tiktok\.com/.test(url)) return 'tiktok';
+  if (/xiaohongshu\.com|xhslink\.com/.test(url)) return 'xiaohongshu';
   return null;
 }
 
@@ -172,9 +170,9 @@ async function parseBilibili(url: string): Promise<ParseResult> {
     const { title, owner, cid } = infoData.data;
     const pic = infoData.data.pic;
 
-    // 3. 获取视频播放地址
+    // 3. 获取音画合一 MP4 播放地址（fnval=1 + platform=html5 优先返回带音轨的 durl）
     const playResp = await fetch(
-      `https://api.bilibili.com/x/player/playurl?bvid=${bvId}&cid=${cid}&qn=80&fnval=16`,
+      `https://api.bilibili.com/x/player/playurl?bvid=${bvId}&cid=${cid}&qn=80&fnval=1&platform=html5&high_quality=1`,
       {
         headers: {
           ...HEADERS,
@@ -194,24 +192,7 @@ async function parseBilibili(url: string): Promise<ParseResult> {
       };
     }
 
-    // DASH 格式：合并音频和视频
-    const dash = playData.data?.dash;
-    if (dash) {
-      const videoStream = dash.video?.[0];
-      const audioStream = dash.audio?.[0];
-      if (videoStream?.baseUrl) {
-        return {
-          success: true,
-          platform: 'bilibili',
-          title: title || 'B站视频',
-          videoUrl: videoStream.baseUrl,
-          coverUrl: pic,
-          author: owner?.name,
-        };
-      }
-    }
-
-    // 普通格式
+    // 优先使用音画合一的 MP4 直链（durl）
     const playUrl = playData.data?.durl?.[0]?.url;
     if (playUrl) {
       return {
@@ -221,6 +202,16 @@ async function parseBilibili(url: string): Promise<ParseResult> {
         videoUrl: playUrl,
         coverUrl: pic,
         author: owner?.name,
+      };
+    }
+
+    // 若仅返回音画分离的 DASH 流且无 durl，明确报错而非静默交付无声视频
+    if (playData.data?.dash?.video?.[0]?.baseUrl) {
+      return {
+        success: false,
+        platform: 'bilibili',
+        error: '该视频当前仅返回音画分离（DASH）流，暂无法直接导出带声音的完整视频',
+        fallbackUrl: 'https://www.bilibili.com',
       };
     }
 
@@ -250,330 +241,21 @@ function parseKuaishou(_url: string): ParseResult {
   };
 }
 
-// ===== TikHub API 调用（获取可下载的无水印直链） =====
-async function fetchTiktokFromTikHub(videoUrl: string): Promise<{ videoUrl?: string; result?: ParseResult; error?: string }> {
-  const TIKHUB_KEY = process.env.TIKHUB_API_KEY;
-  if (!TIKHUB_KEY) return { error: 'TikHub API key not configured' };
-
-  try {
-    const resp = await fetch(
-      `https://api.tikhub.io/api/v1/tiktok/app/v3/fetch_one_video_by_share_url?share_url=${encodeURIComponent(videoUrl)}`,
-      {
-        headers: {
-          'Authorization': `Bearer ${TIKHUB_KEY}`,
-          'User-Agent': HEADERS['User-Agent'],
-        },
-        signal: AbortSignal.timeout(10000),
-      }
-    );
-    if (!resp.ok) return { error: `TikHub API HTTP ${resp.status}` };
-
-    const data = await resp.json();
-    if (data.code !== 200) return { error: data.message || 'TikHub API error' };
-
-    const aweme = data.data?.aweme_detail;
-    if (!aweme) return { error: 'TikHub: no video data' };
-
-    const video = aweme.video;
-    // 优先用 download_no_watermark_addr，部分视频没有此字段则降级到 play_addr
-    const noWmUrl = video?.download_no_watermark_addr?.url_list?.[0] || video?.play_addr?.url_list?.[0];
-    const desc = aweme.desc || 'TikTok 作品';
-    const author = aweme.author?.nickname || aweme.author?.unique_id || '';
-    const coverUrl = video?.cover?.url_list?.[0] || video?.origin_cover?.url_list?.[0] || '';
-
-    if (noWmUrl) {
-      return {
-        videoUrl: noWmUrl,
-        result: {
-          success: true,
-          platform: 'tiktok',
-          type: 'video',
-          title: desc,
-          videoUrl: noWmUrl,
-          coverUrl,
-          author,
-        },
-      };
-    }
-    return { error: 'TikHub: no download URL' };
-  } catch (err) {
-    return { error: `TikHub: ${err instanceof Error ? err.message : 'unknown'}` };
-  }
-}
-
-// ===== TikTok 解析（多策略并行，支持浏览器直连模式） =====
-async function parseTiktok(url: string, forceBrowser?: boolean): Promise<ParseResult> {
-  // 可能传入的是完整 URL，也可能只有视频 ID
-  let videoId = extractTiktokVideoId(url);
-
-  // 页面解析策略（策略 1 & 2），无论是否浏览器直连模式都执行
-  const pageStrategies = [
-    // 策略 1: 主站页面 → __UNIVERSAL_DATA_FOR_REHYDRATION__ JSON
-    (async (): Promise<ParseResult> => {
-      let pageUrl = url;
-      if (!videoId) {
-        const redirectResp = await fetch(url, {
-          headers: {
-            ...HEADERS,
-            'Accept-Language': 'en-US,en;q=0.9',
-          },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(5000),
-        });
-        pageUrl = redirectResp.url || url;
-        videoId = extractTiktokVideoId(pageUrl);
-      }
-      if (!videoId) throw new Error('no video_id');
-
-      const resp = await fetch(`https://www.tiktok.com/@i/video/${videoId}`, {
-        headers: {
-          ...HEADERS,
-          'Accept-Language': 'en-US,en;q=0.9',
-          Cookie: '',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-      const html = await resp.text();
-      return extractTiktokFromHtml(html, videoId);
-    })(),
-    // 策略 2: Embed 页面解析
-    (async (): Promise<ParseResult> => {
-      let vid = videoId;
-      if (!vid) {
-        const redirectResp = await fetch(url, {
-          headers: {
-            ...HEADERS,
-            'Accept-Language': 'en-US,en;q=0.9',
-          },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(5000),
-        });
-        vid = extractTiktokVideoId(redirectResp.url || url);
-      }
-      if (!vid) throw new Error('no video_id from embed');
-
-      const resp = await fetch(`https://www.tiktok.com/embed/v2/${vid}`, {
-        headers: {
-          ...HEADERS,
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
-        signal: AbortSignal.timeout(8000),
-      });
-      const html = await resp.text();
-      return extractTiktokFromHtml(html, vid);
-    })(),
-  ];
-
-  // 构建完整策略列表：forceBrowser=true 时跳过 TikHub API（手动测试浏览器直连模式）
-  const allStrategies = [...pageStrategies];
-  if (forceBrowser !== true) {
-    allStrategies.push(
-      // 策略 3: TikHub API — 获取可下载的无水印直链
-      (async (): Promise<ParseResult> => {
-        const result = await fetchTiktokFromTikHub(url);
-        // 如果 TikHub 返回了完整结果（含元数据），优先使用
-        if (result.result) return result.result;
-        // 如果只返回了 videoUrl（页面解析已有元数据），抛异常由合并逻辑处理
-        if (result.videoUrl) {
-          // 构造一个只含 videoUrl 的 result，后续合并时会用这个覆盖
-          return {
-            success: true,
-            platform: 'tiktok',
-            type: 'video',
-            title: '',
-            videoUrl: result.videoUrl,
-          };
-        }
-        throw new Error(result.error || 'TikHub failed');
-      })()
-    );
-  }
-
-  const [s1, s2, s3] = await Promise.allSettled(allStrategies);
-
-  // 合并结果：页面解析提供元数据，TikHub 提供可下载的 videoUrl
-  let pageResult: ParseResult | null = null;
-  let tikHubResult: ParseResult | null = null;
-
-  for (const r of [s1, s2]) {
-    if (r.status === 'fulfilled' && r.value.success) {
-      pageResult = r.value;
-      break;
-    }
-  }
-
-  if (s3?.status === 'fulfilled' && s3?.value?.success) {
-    tikHubResult = s3.value;
-  }
-
-  // 如果 TikHub 有完整结果（页面解析全失败时），直接返回
-  if (!pageResult && tikHubResult?.videoUrl && tikHubResult.title) {
-    return tikHubResult;
-  }
-
-  // 页面解析有结果：用 TikHub 的 videoUrl 覆盖
-  if (pageResult) {
-    if (tikHubResult?.videoUrl) {
-      pageResult.videoUrl = tikHubResult.videoUrl;
-    } else if (pageResult.success) {
-      // TikHub 失败（额度用完/报错，或 forceBrowser=true），标记为浏览器端直连模式
-      pageResult.browserFallback = true;
-      pageResult.warning = forceBrowser
-        ? '已启用浏览器直连模式，请点击下方按钮尝试下载'
-        : '服务端 API 额度已用完，已启用浏览器端直连解析';
-    }
-    return pageResult;
-  }
-
-  // 页面解析失败，但 TikHub 有 videoUrl
-  if (tikHubResult?.videoUrl) {
-    return tikHubResult;
-  }
-
-  // 全部失败，返回第一个失败结果
-  for (const r of [s1, s2]) {
-    if (r.status === 'fulfilled') return r.value;
-  }
-
+// ===== 小红书：返回第三方工具链接 =====
+function parseXiaohongshu(_url: string): ParseResult {
   return {
     success: false,
-    platform: 'tiktok',
-    error: '服务端解析失败，建议使用第三方工具',
-    fallbackUrl: 'https://snaptik.app/',
+    platform: 'xiaohongshu',
+    error: '小红书暂不支持服务端解析，请使用第三方工具',
+    fallbackUrl: 'https://douyin.wtf/',
   };
 }
 
-// 从 TikTok URL 中提取视频 ID
-function extractTiktokVideoId(url: string): string | null {
-  // 主站: /video/123456
-  const videoMatch = url.match(/\/video\/(\d+)/);
-  if (videoMatch) return videoMatch[1];
-  // 短链重定向后: tiktok.com/@user/video/123456
-  const altMatch = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
-  if (altMatch) return altMatch[1];
-  return null;
-}
-
-// 从 TikTok 页面 HTML 中提取视频信息
-function extractTiktokFromHtml(html: string, videoId: string): ParseResult {
-  try {
-    // 查找 __UNIVERSAL_DATA_FOR_REHYDRATION__ JSON
-    const rehydrationIdx = html.indexOf('"__UNIVERSAL_DATA_FOR_REHYDRATION__"');
-    if (rehydrationIdx < 0) {
-      return {
-        success: false,
-        platform: 'tiktok',
-        error: '页面数据解析失败（可能被反爬拦截）',
-        fallbackUrl: 'https://snaptik.app/',
-      };
-    }
-
-    // 定位 JSON 起始位置（<script> 标签内）
-    const scriptStart = html.indexOf('>', rehydrationIdx);
-    const jsonStart = html.indexOf('{', scriptStart);
-
-    // 括号匹配找出完整 JSON
-    let depth = 0;
-    let jsonEnd = jsonStart;
-    while (jsonEnd < html.length) {
-      if (html[jsonEnd] === '{') depth++;
-      else if (html[jsonEnd] === '}') {
-        depth--;
-        if (depth === 0) break;
-      }
-      jsonEnd++;
-    }
-    jsonEnd++; // include the closing }
-
-    const data = JSON.parse(html.substring(jsonStart, jsonEnd));
-    const scope = data?.__DEFAULT_SCOPE__;
-    if (!scope) {
-      return {
-        success: false,
-        platform: 'tiktok',
-        error: '数据格式异常',
-        fallbackUrl: 'https://snaptik.app/',
-      };
-    }
-
-    // 路径: __DEFAULT_SCOPE__["webapp.video-detail"].itemInfo.itemStruct
-    const videoDetail = scope['webapp.video-detail'];
-    const itemStruct = videoDetail?.itemInfo?.itemStruct;
-    if (!itemStruct) {
-      return {
-        success: false,
-        platform: 'tiktok',
-        error: '无法提取视频信息（视频可能已删除或私密）',
-        fallbackUrl: 'https://snaptik.app/',
-      };
-    }
-
-    const desc = itemStruct.desc || 'TikTok 作品';
-    const author = itemStruct.author?.uniqueId || itemStruct.author?.nickname;
-    const video = itemStruct.video;
-
-    // 处理图文作品
-    if (itemStruct.imagePost) {
-      const images = itemStruct.imagePost.images;
-      if (images?.length > 0) {
-        const imageUrls = images.map(
-          (img: { imageURL?: { urlList?: string[] } }) =>
-            img.imageURL?.urlList?.[0]
-        ).filter((u: string | undefined): u is string => !!u);
-        if (imageUrls.length > 0) {
-          return {
-            success: true,
-            platform: 'tiktok',
-            type: 'images',
-            title: desc,
-            imageUrls,
-            coverUrl: imageUrls[0],
-            author,
-          };
-        }
-      }
-    }
-
-    // 处理视频作品
-    if (video) {
-      // downloadAddr 通常是无水印的最高质量
-      const videoUrl = video.downloadAddr || video.playAddr;
-      const coverUrl = video.cover || video.originCover || video.dynamicCover;
-
-      if (videoUrl) {
-        return {
-          success: true,
-          platform: 'tiktok',
-          type: 'video',
-          title: desc,
-          videoUrl,
-          coverUrl,
-          author,
-        };
-      }
-    }
-
-    return {
-      success: false,
-      platform: 'tiktok',
-      error: '无法获取下载地址',
-      fallbackUrl: 'https://snaptik.app/',
-    };
-  } catch {
-    return {
-      success: false,
-      platform: 'tiktok',
-      error: '页面解析失败',
-      fallbackUrl: 'https://snaptik.app/',
-    };
-  }
-}
-
-const PARSERS: Record<string, (url: string, forceBrowser?: boolean) => Promise<ParseResult> | ParseResult> = {
+const PARSERS: Record<string, (url: string) => Promise<ParseResult> | ParseResult> = {
   douyin: parseDouyin,
   bilibili: parseBilibili,
   kuaishou: parseKuaishou,
-  tiktok: parseTiktok,
+  xiaohongshu: parseXiaohongshu,
 };
 
 export async function POST(request: NextRequest) {
@@ -584,14 +266,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '请求过于频繁，请稍后再试' }, { status: 429 });
   }
 
-  let body: { url?: string; forceBrowser?: boolean };
+  let body: { url?: string };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: '请求格式错误' }, { status: 400 });
   }
 
-  const { url, forceBrowser } = body;
+  const { url } = body;
   if (!url) {
     return NextResponse.json({ error: '请提供视频链接' }, { status: 400 });
   }
@@ -616,15 +298,15 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         platform: 'unknown',
-        error: '不支持的平台，目前支持：抖音、TikTok、B站',
-        supportedPlatforms: ['douyin', 'tiktok', 'bilibili', 'kuaishou'],
+        error: '不支持的平台，目前支持：抖音、B站（快手、小红书支持第三方工具跳转）',
+        supportedPlatforms: ['douyin', 'bilibili', 'kuaishou', 'xiaohongshu'],
       },
       { status: 400 }
     );
   }
 
   const parser = PARSERS[platform];
-  const result = await parser(parsedUrl.href, forceBrowser);
+  const result = await parser(parsedUrl.href);
 
   return NextResponse.json(result);
 }

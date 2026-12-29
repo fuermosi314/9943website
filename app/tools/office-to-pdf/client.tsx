@@ -1,13 +1,18 @@
 'use client';
 import { useToolHistory } from '@/lib/useToolHistory';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import BackButton from '@/components/BackButton';
 import FullscreenButton from '@/components/FullscreenButton';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { useFileUpload } from '@/lib/useFileUpload';
-
-type OfficeType = 'docx' | 'xlsx' | 'pptx';
+import {
+  extractOfficeText,
+  generateOfficePdf,
+  formatOfficeFileSize,
+  TYPE_LABELS,
+  type OfficeType,
+  type FontSource,
+} from '@/lib/office-to-pdf';
 
 interface FileInfo {
   name: string;
@@ -21,12 +26,6 @@ const ACCEPT_MAP: Record<OfficeType, string> = {
   pptx: '.pptx',
 };
 
-const TYPE_LABELS: Record<OfficeType, string> = {
-  docx: 'Word 文档',
-  xlsx: 'Excel 表格',
-  pptx: 'PPT 演示文稿',
-};
-
 function detectType(file: File): OfficeType | null {
   const name = file.name.toLowerCase();
   if (name.endsWith('.docx')) return 'docx';
@@ -35,45 +34,34 @@ function detectType(file: File): OfficeType | null {
   return null;
 }
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-}
-
-/**
- * 简易文本提取：将 ArrayBuffer 当作 UTF-8 文本读取，过滤不可见字符。
- * 这对 .docx/.xlsx/.pptx（本质是 ZIP+XML）只能提取到 XML 标签中的部分可读文本。
- */
-function extractReadableText(buffer: ArrayBuffer): string {
-  const uint8 = new Uint8Array(buffer);
-  // XML-based Office files are ZIP archives; extract printable ASCII/UTF-8 runs
-  const decoder = new TextDecoder('utf-8', { fatal: false });
-  const raw = decoder.decode(uint8);
-  // Match sequences of 3+ printable characters (including CJK)
-  const matches = raw.match(/[\x20-\x7E一-鿿　-〿＀-￯]{3,}/g);
-  if (!matches) return '';
-  // Deduplicate consecutive duplicates and join
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const m of matches) {
-    const trimmed = m.trim();
-    if (trimmed.length >= 3 && !seen.has(trimmed)) {
-      seen.add(trimmed);
-      result.push(trimmed);
-    }
-  }
-  return result.join('\n');
-}
-
 export default function OfficeToPdf() {
   useToolHistory('office-to-pdf');
   const [file, setFile] = useState<File | null>(null);
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [result, setResult] = useState<{ url: string; name: string } | null>(null);
+  const [result, setResult] = useState<{
+    url: string;
+    name: string;
+    pageCount: number;
+    fontSource: FontSource;
+    replacedCount: number;
+  } | null>(null);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultUrlRef = useRef<string | null>(null);
+
+  const revokeResultUrl = () => {
+    if (resultUrlRef.current) {
+      URL.revokeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeResultUrl();
+    };
+  }, []);
 
   const processFile = (selectedFile: File) => {
     const type = detectType(selectedFile);
@@ -81,6 +69,7 @@ export default function OfficeToPdf() {
       setError('请选择 Office 文件（.docx、.xlsx、.pptx）');
       return;
     }
+    revokeResultUrl();
     setError('');
     setResult(null);
     setFile(selectedFile);
@@ -103,109 +92,23 @@ export default function OfficeToPdf() {
 
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const text = extractReadableText(arrayBuffer);
-
-      const pdfDoc = await PDFDocument.create();
-
-      // 检测是否包含中文字符，按需加载中文字体
-      const hasChinese = /[一-鿿]/.test(text);
-      let font;
-      if (hasChinese) {
-        try {
-          const fontRes = await fetch('https://cdn.jsdelivr.net/gh/lxgw/LxgwWenKai/fonts/TTF/LXGWWenKai-Regular.ttf');
-          if (fontRes.ok) {
-            font = await pdfDoc.embedFont(new Uint8Array(await fontRes.arrayBuffer()));
-          }
-        } catch { /* 字体加载失败，降级为 ASCII */ }
-      }
-      if (!font) {
-        font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      }
-      const fontSize = 11;
-      const lineHeight = 14;
-      const margin = 50;
-      const pageWidth = 595.28; // A4
-      const pageHeight = 841.89;
-      const textWidth = pageWidth - margin * 2;
-      const textHeight = pageHeight - margin * 2;
-
-      // Header info
-      const headerLines = [
-        `File: ${file.name}`,
-        `Type: ${TYPE_LABELS[fileInfo.type]}`,
-        `Size: ${formatSize(fileInfo.size)}`,
-        '',
-        '--- Extracted Text ---',
-        '',
-      ];
-
-      const allLines = [
-        ...headerLines,
-        ...(text
-          ? text.split('\n').flatMap((line) => {
-              // Word-wrap long lines
-              const wrapped: string[] = [];
-              let remaining = line;
-              while (remaining.length > 0) {
-                let cut = remaining.length;
-                while (cut > 0 && font.widthOfTextAtSize(remaining.substring(0, cut), fontSize) > textWidth) {
-                  cut--;
-                }
-                if (cut === 0) cut = 1;
-                wrapped.push(remaining.substring(0, cut));
-                remaining = remaining.substring(cut);
-              }
-              return wrapped;
-            })
-          : ['(No readable text extracted)']),
-      ];
-
-      let page = pdfDoc.addPage([pageWidth, pageHeight]);
-      let y = pageHeight - margin;
-      let pageNum = 1;
-
-      for (const line of allLines) {
-        if (y - lineHeight < margin) {
-          // Add page number
-          page.drawText(`Page ${pageNum}`, {
-            x: pageWidth / 2 - 20,
-            y: 30,
-            size: 9,
-            font,
-            color: rgb(0.5, 0.5, 0.5),
-          });
-          page = pdfDoc.addPage([pageWidth, pageHeight]);
-          y = pageHeight - margin;
-          pageNum++;
-        }
-        // 中文字体可直接渲染，Helvetica 需过滤非 ASCII
-        const useText = hasChinese && font !== undefined ? line : line.replace(/[^\x20-\x7E]/g, '?');
-        page.drawText(useText, {
-          x: margin,
-          y,
-          size: fontSize,
-          font,
-          color: rgb(0.1, 0.1, 0.1),
-        });
-        y -= lineHeight;
-      }
-
-      // Page number on last page
-      page.drawText(`Page ${pageNum}`, {
-        x: pageWidth / 2 - 20,
-        y: 30,
-        size: 9,
-        font,
-        color: rgb(0.5, 0.5, 0.5),
+      const text = await extractOfficeText(arrayBuffer, fileInfo.type);
+      const { pdfBytes, fontSource, replacedCount, pageCount } = await generateOfficePdf({
+        fileName: file.name,
+        fileSize: fileInfo.size,
+        fileType: fileInfo.type,
+        text,
       });
 
-      const pdfBytes = await pdfDoc.save();
+      revokeResultUrl();
       const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
+      resultUrlRef.current = url;
       const baseName = file.name.replace(/\.(docx|xlsx|pptx)$/i, '');
-      setResult({ url, name: `${baseName}.pdf` });
-    } catch {
-      setError('转换失败，请重试');
+      setResult({ url, name: `${baseName}.pdf`, pageCount, fontSource, replacedCount });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '转换失败，请重试';
+      setError(msg || '转换失败，请重试');
     } finally {
       setIsProcessing(false);
     }
@@ -216,11 +119,13 @@ export default function OfficeToPdf() {
     const link = document.createElement('a');
     link.href = result.url;
     link.download = result.name;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
   };
 
   const handleReset = () => {
-    if (result) URL.revokeObjectURL(result.url);
+    revokeResultUrl();
     setFile(null);
     setFileInfo(null);
     setResult(null);
@@ -293,7 +198,7 @@ export default function OfficeToPdf() {
                 <div className="bg-white/5 rounded-xl p-4 text-center">
                   <div className="text-xs text-white/40 mb-1">文件大小</div>
                   <div className="text-sm text-[#fb6400] font-semibold">
-                    {formatSize(fileInfo.size)}
+                    {formatOfficeFileSize(fileInfo.size)}
                   </div>
                 </div>
                 <div className="bg-white/5 rounded-xl p-4 text-center">
@@ -342,7 +247,22 @@ export default function OfficeToPdf() {
               <div className="bg-white/5 rounded-xl p-6 text-center">
                 <div className="text-4xl mb-3">✅</div>
                 <p className="text-white text-sm mb-1">{result.name}</p>
-                <p className="text-white/40 text-xs mb-4">文本内容已提取并保存为 PDF 文件</p>
+                <p className="text-white/40 text-xs mb-4">
+                  共 {result.pageCount} 页 · 文本内容已提取并保存为 PDF 文件
+                </p>
+
+                {result.fontSource === 'helvetica' && (
+                  <div className="mb-4 px-4 py-2.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs">
+                    中文字体加载失败，已降级为基础字体（中文可能被替换）
+                  </div>
+                )}
+
+                {result.fontSource !== 'helvetica' && result.replacedCount > 0 && (
+                  <div className="mb-4 px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-white/50 text-xs">
+                    有 {result.replacedCount} 个当前字体不支持的特殊字符（如 Emoji 或生僻字）已替换为占位符
+                  </div>
+                )}
+
                 <div className="flex gap-3 justify-center">
                   <button
                     onClick={handleDownload}
@@ -359,7 +279,7 @@ export default function OfficeToPdf() {
                 </div>
               </div>
               <p className="text-xs text-white/30 mt-3 text-center">
-                提示：纯前端 Office 转 PDF 功能有限，仅提取文本内容，如需完整转换请使用专业工具
+                提示：纯前端 Office 转 PDF 仅提取可读文本内容（不保留复杂排版/图片），如需高保真转换请使用专业工具
               </p>
             </div>
           )}

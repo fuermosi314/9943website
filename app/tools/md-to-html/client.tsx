@@ -742,9 +742,10 @@ function HtmlToPdfContent() {
   const hasContent = mode === 'batch' ? batchFiles.length > 0 : htmlContent.trim().length > 0;
   const currentName = mode === 'batch' ? (currentBatchFile?.name ?? 'document') : htmlFileName;
 
-  // Build iframe srcdoc for preview
+  // Build iframe srcdoc for preview (sanitized to prevent DOM XSS, matching Tab 1)
   const previewSrcDoc = useMemo(() => {
     if (!currentHtml.trim()) return '';
+    const safeHtml = DOMPurify.sanitize(currentHtml);
     return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -759,7 +760,7 @@ function HtmlToPdfContent() {
   @media print{body{padding:0;font-size:12pt}}
 </style>
 </head>
-<body>${currentHtml}</body>
+<body>${safeHtml}</body>
 </html>`;
   }, [currentHtml]);
 
@@ -848,7 +849,8 @@ function HtmlToPdfContent() {
     setError('');
 
     try {
-      await htmlToImagePdf(html, `${currentName}.pdf`);
+      const safeHtml = DOMPurify.sanitize(html);
+      await htmlToImagePdf(safeHtml, `${currentName}.pdf`);
     } catch {
       setError('PDF 生成失败，请检查 HTML 内容是否正确');
     } finally {
@@ -893,7 +895,8 @@ function HtmlToPdfContent() {
       const f = batchFiles[i];
 
       try {
-        await htmlToImagePdf(f.rawHtml, `${f.name}.pdf`);
+        const safeHtml = DOMPurify.sanitize(f.rawHtml);
+        await htmlToImagePdf(safeHtml, `${f.name}.pdf`);
         converted++;
       } catch {
         // 单个文件失败不影响后续

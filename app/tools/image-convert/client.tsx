@@ -90,8 +90,8 @@ export default function ImageConvert() {
         return;
       }
 
-      // BMP 不支持透明度，用白色背景
-      if (targetFormat === 'image/bmp') {
+      // JPEG 和 BMP 不支持透明度，铺白色背景避免透明区域变黑
+      if (targetFormat === 'image/jpeg' || targetFormat === 'image/bmp') {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }

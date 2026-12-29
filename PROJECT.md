@@ -86,7 +86,7 @@
 │   ├── api/chat/
 │   │   └── route.ts         # AI 客服（注入 tools.ts + faq.ts，公开免登录接口）
 │   ├── api/video-parse/
-│   │   └── route.ts         # 视频去水印解析 API（抖音/B站/TikTok）
+│   │   └── route.ts         # 视频去水印解析 API（抖音/B站直解，快手/小红书第三方兜底）
 │   ├── api/github-mirrors/
 │   │   └── route.ts         # GitHub 镜像列表 API
 │   ├── api/pdf-to-md/
@@ -154,7 +154,7 @@
 │   └── tianjige/            # [天机阁] 3D 相关组件
 ├── lib/
 │   ├── tools.ts             # 工具数据定义 + 分类 + 搜索
-│   ├── faq.ts               # 客服问答知识库（134 条，供 AI 客服的 system prompt 使用）
+│   ├── faq.ts               # 客服问答知识库（130 条，供 AI 客服的 system prompt 使用）
 │   ├── site-features.ts     # 网站工具的功能特点（详情页 + AI 客服知识源）
 │   ├── types.ts             # TypeScript 类型
 │   ├── prompts.ts           # DeepSeek 提示词模板
@@ -165,7 +165,8 @@
 │   ├── md2pdf.ts            # Markdown → 文字型 PDF（pdfmake 排版）
 │   ├── pdf2md.ts            # PDF → Markdown（pdf.js 提取 + 启发式重建）
 │   ├── html-export.ts       # 导出 HTML 共享资源（内嵌 GitHub 风格 CSS + 组装）
-│   ├── html-to-image-pdf.ts # 图片型 PDF（html2canvas + jsPDF 分页）
+│   ├── html-to-image-pdf.ts # 图片型 PDF（html2canvas + jsPDF 分页，入口含 DOMPurify 兜底）
+│   ├── office-to-pdf.ts     # Office 文档（.docx/.xlsx/.pptx）文本提取与 PDF 生成（fontkit + 字符集预过滤）
 │   ├── print-pdf.ts         # 浏览器原生打印（离屏 iframe + window.print）
 │   ├── consumables-db.ts    # 消耗品 IndexedDB
 │   ├── download-db.ts       # 下载进度 IndexedDB（断点续传）
@@ -317,9 +318,9 @@ const { isDragging, dropProps } = useFileUpload({
 
 ### 7.4 视频去水印 (video-unwatermark)
 - 混合模式：服务端解析 + 第三方工具 Fallback
-- **服务端解析**: 抖音、TikTok、B站（通过各平台 API/页面数据直接解析）
-- **已移除**: 西瓜视频（2026-10-13，使用率低且原实现走页面抓取、早已失效），相关代码/文案/FAQ 已一并删除
-- **Fallback**: 快手等不支持的平台跳转第三方工具
+- **服务端解析**: 抖音（视频 + 图文）、B站（视频，通过平台公开接口直接解析）
+- **已移除**: 西瓜视频（2026-10-13，使用率低且原页面抓取早已失效）、海外短视频平台解析及前端直连模式开关（2026-12-29，收敛至国内四平台并移除外部付费 API 依赖），相关代码/文案/FAQ 已一并删除
+- **Fallback**: 快手（`kuaishou.com` / `v.kuaishou.com`）、小红书（`xiaohongshu.com` / `xhslink.com`）自动识别并引导跳转第三方去水印工具（`https://douyin.wtf/`）
 - API 路由: `/api/video-parse`，IP 速率限制每 IP 每分钟 10 次
   - **走 Upstash 跨实例共享计数**（`lib/upstash.ts` 的 `checkSharedRateLimit`）。
     原先是进程内 Map，Serverless 下每个实例各记一份、冷启动即清零，等于没有限流。
@@ -364,28 +365,9 @@ const { isDragging, dropProps } = useFileUpload({
     该接口已全球下线（返回 200 空响应）；原分享页 `_ROUTER_DATA.videoInfoRes` 路径也已失效
     （分享页改为纯前端渲染，HTML 内不再含任何视频数据）
   - **维护**: 唯一的周期性维护点是 cookie 续期（7～30 天），
-    见 `.claude/skills/douyin-cookie/SKILL.md`；**签名不需要维护**
-- TikTok 解析流程:
-  - **模式 1 — 服务端 TikHub API**（默认）: 
-    - 并行调用 TikHub V3 API（`fetch_one_video_by_share_url`）→ 优先提取 `download_no_watermark_addr`，降级到 `play_addr`（`need_set_token: false`，无 Referer 校验，不绑定 IP）
-    - 页面元数据（`__UNIVERSAL_DATA_FOR_REHYDRATION__` JSON / Embed 页面备用）作为数据源
-  - **模式 2 — 浏览器端直连**（手动/自动降级）:
-    - **自动降级**: 当 TikHub API 额度用尽或调用失败时，自动启用
-    - **手动开关**: 前端提供 toggle 开关，勾选后请求带 `forceBrowser: true`，跳过 TikHub API，仅使用页面解析
-    - 服务端仍从页面 HTML 提取 `itemStruct.video.downloadAddr` 和元数据
-    - 前端使用该链接**从浏览器直接下载**（浏览器在用户代理网络下，TikTok CDN 放行）
-    - 同时提供「在 TikTok 中打开」按钮作为 AIX 插件用户的备用方案
-    - 无需任何浏览器插件即可工作
-  - 环境变量: `TIKHUB_API_KEY`（TikHub API Key）
-- TikTok 解析当前限制:
-  - **调用次数有限**: TikHub 注册送 $2 额度（≈2000 次调用），用完后自动降级为浏览器端直连模式（无需付费，依赖用户代理）
-  - **API 限制**: TikHub 部分端点有调用频率限制（默认 10 RPS），频繁使用可能被限流；限流后自动触发浏览器直连降级；TikTok 内容本身可能被删除或设私密，导致解析失败
-  - **RapidAPI 未生效**: 已注册 `tiktok-video-downloader-7690-video-per-months-for-free` 并添加 API Key，但因订阅未完全激活，无法作为免费 fallback 使用
-  - **依赖代理**: 用户浏览器必须配置代理才能访问 TikTok CDN 下载视频（TikTok 在部分地区被屏蔽）；浏览器直连模式同样依赖代理
-  - **短链/分享口令**: TikTok 短链（`tiktok.com/t/XXXXX`）会自动跳转解析，部分视频 `download_no_watermark_addr` 为空时降级使用 `play_addr`
-  - **短链/分享口令**: 部分 TikTok 短链或 APP 内复制链接可能包含额外参数，解析器会自动提取其中的标准 URL
-- Bilibili 解析: 提取 BV ID → 获取视频信息 → 获取播放地址（DASH 格式）
-- 解析失败时推荐第三方去水印网站
+    见 `.agents/skills/douyin-cookie/SKILL.md`；**签名不需要维护**
+- Bilibili 解析: 提取 BV ID（含 `b23.tv` 短链重定向） → 获取视频信息 → 请求 `playurl`（`fnval=1&platform=html5&high_quality=1`）优先返回音画合一 MP4 `durl` 直链；若仅返回音画分离的 DASH 纯视频流且无 `durl`，明确报错而非静默交付无声视频
+- 快手与小红书: 服务端识别链接域名后统一返回第三方去水印网站（`https://douyin.wtf/`）跳转引导；其他平台解析失败时亦推荐第三方去水印网站
 
 ### 7.5 图标提取 (icon-extract)
 - 纯前端解析，支持 PE (EXE/DLL/CPL/SCR/OCX/SYS/DRV)、ICO、LNK、URL 格式
@@ -393,6 +375,7 @@ const { isDragging, dropProps } = useFileUpload({
 - **LNK 解析**: 读取 LinkInfo 提取 LocalBasePath（GBK 编码），支持自定义图标路径
 - **URL 解析**: 读取 INI 格式的 IconFile 字段
 - LNK/URL 无完整路径时显示友好提示，引导用户手动定位文件
+- **导出与内存释放（2026-12-29 修复）**: 非 256px 的 DIB/BMP（`image/x-icon`）条目通过 Canvas 重编码为真实 PNG Blob 后再导出 `.png`（失败时兜底导出 `.ico`），杜绝后缀与文件头不符；重新上传/切换文件、组件卸载及临时下载 URL 均统一调用 `URL.revokeObjectURL` 释放
 
 ### 7.6 毁灭地球的电磁炮 (earth-cannon)
 - 全屏 Canvas 互动小游戏，纯前端实现
@@ -464,7 +447,7 @@ const { isDragging, dropProps } = useFileUpload({
   - 📂 **批量上传**: 上传多个 .md 文件（文件选择器多选或拖拽），左侧文件列表点选切换预览
 - **实时预览**: 300ms debounce，左右分栏（桌面端）/ 上下堆叠（移动端），批量模式下右侧显示当前选中文件的预览
 - **Markdown 解析**: 使用 `marked` 库，支持 GFM（表格、任务列表、删除线等）
-- **XSS 防护**: `DOMPurify` 清理输出 + iframe sandbox 双重防护
+- **XSS 防护**: Tab 1（MD→HTML）与 Tab 2（HTML→PDF）均执行 `DOMPurify.sanitize` 净化（Tab 2 的 `previewSrcDoc` 与图片型 PDF 调用前均净化），且 `lib/html-to-image-pdf.ts` 入口同步加装 `DOMPurify.sanitize(..., { FORCE_BODY: true, ADD_TAGS: ['style'], FORBID_TAGS: ['script', 'iframe', 'object', 'embed'] })` 兜底（保留 Tab 1 内嵌排版 CSS，防未来调用方遗漏）
 - **输出选项**:
   - 复制完整 HTML 代码（含内嵌 GitHub 风格 CSS）
   - 下载单个 .html 文件
@@ -606,6 +589,19 @@ const { isDragging, dropProps } = useFileUpload({
   `TreeSizeFreeSetup_x86.exe` 是 2021 年的 32 位旧版
 - **注意**: 下载类 API 路由默认会在构建时被静态化，必须显式设置 `revalidate` 才能定期刷新
 
+### 7.21 Office 转 PDF (office-to-pdf)
+- 纯前端提取 `.docx` / `.xlsx` / `.pptx` 可读文本并导出 A4 PDF（核心逻辑在 `lib/office-to-pdf.ts`）
+- **文件解析**:
+  - `.docx`：使用 `jszip` 解压读取 `word/document.xml`，通过 `DOMParser` 按 `<w:p>` 提取 `<w:t>`，处理 `<w:br/>`/`<w:cr/>` 换行与 `<w:tab/>` 制表符，跳过 `<w:delText>`/`<w:instrText>`
+  - `.pptx`：使用 `jszip` 解压读取 `ppt/slides/slide*.xml`，按页码数字自然排序（`slide2` 在 `slide10` 前），提取 `<a:t>` 并以 `--- 第 N 页 ---` 分隔
+  - `.xlsx`：使用 `xlsx`（SheetJS）按 `SheetNames` 逐表读取非空行，以 ` | ` 拼接单元格并附工作表标题
+  - **异常与空内容兜底**: 识别 OLE2 魔数（加密文件或旧版 `.doc`/`.xls`/`.ppt`）、损坏 ZIP 与空文本文档，统一返回可读中文错误提示
+- **中文字体与防崩溃兜底**:
+  - 新增 `@pdf-lib/fontkit` 并调用 `pdfDoc.registerFontkit(fontkit)`
+  - 字体优先级：① 同源 `/fonts/noto-sans-sc-regular.ttf`（`subset: true`）→ ② 失败时带 8s 超时回退 jsDelivr 霞鹜文楷 TTF → ③ 均失败降级 `StandardFonts.Helvetica` 并在页面提示
+  - **字符集预过滤**: 在所有 `widthOfTextAtSize` / `drawText` 前按 `font.getCharacterSet()` 逐 Unicode 码点校验（非自定义字体额外限制 `<= 0xFF`），将 Emoji/生僻字/控制字符替换为 `?` 或空格，确保零 `cannot encode` 崩溃；折行按 `Array.from()` 码点二分切分避免截断代理对
+- **资源清理**: `result.url` 在重新选择文件、重置及组件卸载时统一 `URL.revokeObjectURL`
+
 ---
 
 ## 8. 数据持久化
@@ -661,7 +657,7 @@ KV_REST_API_URL=https://xxx.upstash.io
 KV_REST_API_TOKEN=xxx
 
 # 抖音解析用的登录态 cookie（单行 Cookie 头格式，约 7~30 天过期）
-# 只在 Vercel 端配置，不必写进 .env.local；续期流程见 .claude/skills/douyin-cookie/
+# 更新时线上 Vercel 环境变量与本地 .env.local 需分别配置一次；续期流程见 .agents/skills/douyin-cookie/SKILL.md
 DY_COOKIES=ttwid=...; sessionid=...; UIFID=...
 ```
 
@@ -756,7 +752,7 @@ lang: 'zh-CN'
 - [x] **【最高优先级】网站智能客服（AI 问答助手）** —— **已完成并端到端实测**
   - **需求**：网站右下角提供 AI 客服，访客可就"有哪些工具、怎么用、为什么失败"提问，AI 依据站内知识作答
   - **技术方案（已论证，不引入外部平台）**：不使用 Coze / 毕昇等平台，直接在现有项目内实现
-    - [x] `lib/faq.ts` — 问答文档（134 条）
+    - [x] `lib/faq.ts` — 问答文档（130 条）
     - [x] `app/api/chat/route.ts` — 调用 DeepSeek，注入知识
     - [x] `components/ChatWidget.tsx` — 右下角聊天气泡，挂载于 `app/layout.tsx`
   - **知识来源（三份，全部全量注入 system prompt）**：
@@ -770,7 +766,7 @@ lang: 'zh-CN'
     **必须回头核对 `lib/faq.ts`**。工具目录是**全量注入**的，漏更新会出现最尴尬的状态 ——
     客服知道这个工具存在（目录里有），却答不出用法（FAQ 里没有），只能走兜底话术说「没有准确信息」。
     同时 `lib/faq.ts` 条数变了，第 1 节架构图中标注的条数也要同步。
-    这条已写入 `.claude/CLAUDE.md` 核心规则，因为只写在 `lib/faq.ts` 的文件头注释里无人会看到 ——
+    这条已写入 `AGENTS.md` 核心规则，因为只写在 `lib/faq.ts` 的文件头注释里无人会看到 ——
     新增工具时根本不会打开那个文件
   - **`siteFeatures` 为什么在 lib 而不是 `client.tsx`**：它原先定义在
     `app/tools/site/[slug]/client.tsx` 里，那是个带 `'use client'` 的模块 ——
@@ -943,6 +939,16 @@ lang: 'zh-CN'
   - **教训**：① 条数变了必须重算知识体积——本轮又发现体积数字停留在上一轮（22,749 vs 实际 23,191）；
     ② `.claude/CLAUDE.md` 的「新增工具要检查 faq.ts」约定有 8 个历史欠账，说明该约定靠人记不可靠，
     建议将来加个脚本：比对 `tools.ts` 的工具名是否都在 `faq.ts` 里出现过
+- [x] **7执行（5 处缺陷修复，2026-12-29）** —— 零新增依赖完成：
+  - `md-to-html` Tab 2 DOM XSS：`previewSrcDoc` 与图片型 PDF 调用前补 `DOMPurify.sanitize`，并在 `lib/html-to-image-pdf.ts` 入口加 `DOMPurify` 兜底净化（保留 Tab 1 内嵌 `<style>`）
+  - B 站去水印 DASH 无音轨：`app/api/video-parse/route.ts` 的 `parseBilibili` 改用 `fnval=1&platform=html5&high_quality=1` 优先返回音画合一 `durl`；仅返回无声 DASH 时明确报错
+  - `image-convert` 透明图转 JPG 变黑底：导出 `image/jpeg` 与 `image/bmp` 前均先填充 `#ffffff` 白底
+  - `online-compiler` 外链错误与重复：修正 Go 末尾多余 `)` 并将 3 处重复 URL（Go/Rust/MATLAB-Octave）替换为对应不同平台，24/24 URL 唯一
+  - `icon-extract` 后缀错标与泄漏：非 256px DIB/BMP 通过 Canvas 重编码真实 PNG（失败兜底 `.ico`），并在切换/卸载/下载后统一 `URL.revokeObjectURL`
+- [x] **8执行（`office-to-pdf` P0 崩溃修复，2026-12-29）** —— 仅新增 `@pdf-lib/fontkit`（官方 npmjs 源，锁文件零 `npmmirror` 漂移）：
+  - 抽离 `lib/office-to-pdf.ts`，以 `jszip` + `DOMParser` 解析 `.docx`/`.pptx`、以 `xlsx` 解析 `.xlsx`，补全 OLE2/损坏/空内容中文提示
+  - 嵌入同源 `/fonts/noto-sans-sc-regular.ttf`（`subset: true`）+ 8s 超时 jsDelivr 回退 + Helvetica 降级提示，绘制前按 `font.getCharacterSet()` 预过滤 Unicode 码点防 `cannot encode`
+  - 端到端冒烟脚本实测通过（含中文+英文数字+标点+Emoji+生僻字样本、多页分页、Helvetica 降级及异常文件拦截），均输出有效 `%PDF-`
 - [ ] 右上角在线人数功能（计划接入实时统计）
 - [ ] Git 上传 + Vercel 部署
 - [ ] 开发工具分类的工具补充

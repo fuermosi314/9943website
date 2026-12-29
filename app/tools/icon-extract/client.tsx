@@ -1,7 +1,7 @@
 'use client';
 import { useToolHistory } from '@/lib/useToolHistory';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import BackButton from '@/components/BackButton';
 import FullscreenButton from '@/components/FullscreenButton';
 import { useFileUpload } from '@/lib/useFileUpload';
@@ -483,8 +483,23 @@ export default function IconExtractPage() {
   const [lnkTarget, setLnkTarget] = useState<{ filePath: string; fileName: string; iconIndex: number } | null>(null);
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlsRef = useRef<string[]>([]);
+
+  const revokePreviewUrls = useCallback(() => {
+    for (const url of previewUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    previewUrlsRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokePreviewUrls();
+    };
+  }, [revokePreviewUrls]);
 
   const processFile = useCallback(async (selectedFile: File) => {
+    revokePreviewUrls();
     setFile(selectedFile);
     setIcons([]);
     setError('');
@@ -494,6 +509,7 @@ export default function IconExtractPage() {
     try {
       const buffer = await selectedFile.arrayBuffer();
       const results = detectAndExtract(buffer);
+      previewUrlsRef.current = results.map((r) => r.url);
       if (results.length === 0) {
         throw new Error('未在文件中找到图标');
       }
@@ -516,7 +532,7 @@ export default function IconExtractPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [revokePreviewUrls]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -529,11 +545,52 @@ export default function IconExtractPage() {
     onReject: setError,
   });
 
-  const handleDownload = (icon: ExtractedIcon) => {
+  const triggerDownload = (url: string, filename: string, revokeAfter = false) => {
     const a = document.createElement('a');
-    a.href = icon.url;
-    a.download = `${file?.name?.replace(/\.[^.]+$/, '') || 'icon'}_${icon.width}x${icon.height}.png`;
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
+    if (revokeAfter) {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  };
+
+  const handleDownload = (icon: ExtractedIcon) => {
+    const baseName = `${file?.name?.replace(/\.[^.]+$/, '') || 'icon'}_${icon.width}x${icon.height}`;
+    // 原始数据本身就是 PNG，直接下载
+    if (icon.format === 'PNG') {
+      triggerDownload(icon.url, `${baseName}.png`);
+      return;
+    }
+
+    // 非 256px 的 DIB/BMP（image/x-icon）：通过 Canvas 重编码为真实 PNG，避免后缀与文件头不符
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = icon.width;
+      canvas.height = icon.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        triggerDownload(icon.url, `${baseName}.ico`);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, icon.width, icon.height);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          triggerDownload(icon.url, `${baseName}.ico`);
+          return;
+        }
+        const pngUrl = URL.createObjectURL(blob);
+        triggerDownload(pngUrl, `${baseName}.png`, true);
+      }, 'image/png');
+    };
+    img.onerror = () => {
+      // 兜底：按真实格式后缀导出 .ico
+      triggerDownload(icon.url, `${baseName}.ico`);
+    };
+    img.src = icon.url;
   };
 
   return (

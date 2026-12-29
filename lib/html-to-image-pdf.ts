@@ -5,10 +5,17 @@
 // html2canvas/jspdf 动态 import，避免 SSR 时加载浏览器 API
 // 供 md-to-html 工具（MD→HTML/PDF、HTML→PDF/MD 两个 tab）的「图片形式」PDF 共用
 
+import DOMPurify from 'dompurify';
+
 /** 创建视口外的隐藏容器：html2canvas 可正常绘制且无闪烁；opacity 0.01 防闪现，渲染前还原为 1 */
 function createInvisibleContainer(html: string): HTMLDivElement {
   const el = document.createElement('div');
-  el.innerHTML = html;
+  // 入口兜底净化，防止未来调用方遗漏 XSS 过滤；FORCE_BODY + ADD_TAGS:['style'] 保留 Tab 1 内嵌样式
+  el.innerHTML = DOMPurify.sanitize(html, {
+    FORCE_BODY: true,
+    ADD_TAGS: ['style'],
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed'],
+  });
   el.style.position = 'absolute';
   el.style.left = '0';
   el.style.top = '0';
