@@ -157,7 +157,7 @@ export const tools: Tool[] = [
   {
     id: 'pdf-to-office',
     name: 'PDF 转 Office',
-    description: '导出 Word/Excel/PPT 的页数框架，不提取 PDF 正文',
+    description: '纯前端提取 PDF 真实文本并导出 Word/Excel/PPT；纯扫描件无文本层时生成页码框架并引导使用 AI 增强转换',
     icon: '📄',
     category: 'document',
     path: '/tools/pdf-to-office',

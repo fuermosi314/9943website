@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getClientIp, checkRateLimitWithFallback } from '@/lib/upstash';
 
 // PDF → Markdown AI 增强：客户端先用 pdf.js 提取纯文本（每页一个字符串），
 // 服务端分块调用 DeepSeek 还原 Markdown 结构
@@ -11,20 +12,8 @@ const MAX_PAGES = 100;
 const MAX_CHARS = 200_000;
 const CHUNK_SIZE = 4000;
 
-// 简易 IP 速率限制（每 IP 每分钟最多 10 次）
-const rateLimit = new Map<string, { count: number; resetTime: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const record = rateLimit.get(ip);
-  if (!record || now > record.resetTime) {
-    rateLimit.set(ip, { count: 1, resetTime: now + 60_000 });
-    return true;
-  }
-  if (record.count >= 10) return false;
-  record.count++;
-  return true;
-}
+// 每 IP 每分钟最多 10 次（Upstash 跨实例共享限流 + fail-open 内存降级）
+const RATE_LIMIT_PER_MIN = 10;
 
 function buildPrompt(chunk: string, totalChunks: number, index: number): string {
   return `你是文档结构还原助手。以下是 PDF 文档按页提取的纯文本中的第 ${index + 1}/${totalChunks} 部分（标题/列表/表格等结构已丢失，只剩文字和换行）。
@@ -74,8 +63,8 @@ async function callDeepSeek(chunk: string, totalChunks: number, index: number): 
 }
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
-  if (!checkRateLimit(ip)) {
+  const ip = getClientIp(request);
+  if (!(await checkRateLimitWithFallback(`pdf2md:${ip}`, RATE_LIMIT_PER_MIN))) {
     return NextResponse.json({ error: '请求过于频繁，请稍后再试' }, { status: 429 });
   }
 

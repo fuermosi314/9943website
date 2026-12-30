@@ -164,16 +164,17 @@
 │   ├── category-manager.ts  # 分类管理工具
 │   ├── md2pdf.ts            # Markdown → 文字型 PDF（pdfmake 排版）
 │   ├── pdf2md.ts            # PDF → Markdown（pdf.js 提取 + 启发式重建）
+│   ├── pdf-to-office.ts     # PDF → Office（pdfjs-dist 真实文本提取 + .docx/.xlsx/.pptx 写入）
 │   ├── html-export.ts       # 导出 HTML 共享资源（内嵌 GitHub 风格 CSS + 组装）
 │   ├── html-to-image-pdf.ts # 图片型 PDF（html2canvas + jsPDF 分页，入口含 DOMPurify 兜底）
 │   ├── office-to-pdf.ts     # Office 文档（.docx/.xlsx/.pptx）文本提取与 PDF 生成（fontkit + 字符集预过滤）
 │   ├── print-pdf.ts         # 浏览器原生打印（离屏 iframe + window.print）
 │   ├── consumables-db.ts    # 消耗品 IndexedDB
-│   ├── download-db.ts       # 下载进度 IndexedDB（断点续传）
+│   ├── download-db.ts       # 下载进度 IndexedDB（原始规范 URL 主键解耦镜像 + 断点续传校验）
 │   ├── simple-note-db.ts    # 简单记 IndexedDB
 │   ├── tianjige-db.ts       # 天机阁 IndexedDB
 │   ├── douyin-browser.ts    # 抖音解析（无头 Chromium + 登录 cookie + Upstash 缓存，见 7.4）
-│   └── upstash.ts           # Upstash REST 极简封装（缓存 + 跨实例限流，fail-open）
+│   └── upstash.ts           # Upstash REST 极简封装（统一 getClientIp、缓存 + 跨实例限流与 fail-open 内存降级）
 ├── public/pdfjs/            # pdf.js worker（pdf.worker.min.mjs，本地化避免外部 CDN）
 ├── .env.local               # DeepSeek API 配置
 ├── tailwind.config.ts
@@ -271,7 +272,7 @@ const { isDragging, dropProps } = useFileUpload({
 
 - **粘贴监听挂在 window，不是绑在上传区** —— 绑上传区需要先获得焦点，等于又要求用户先点一下
 - **`input` / `textarea` / `contenteditable` 内的粘贴一律让路**，否则会抢掉文本框的正常粘贴（md-to-html 的 Markdown 输入框、字数统计、天机阁搜索框都靠这条）
-- **弹窗内已有粘贴实现的，必须传 `enabled: false`**：日记配图（simple-note）、天机阁家具图都已有 React `onPaste`，再挂 window 监听会让同一次粘贴触发两次，**图片加两张**。这两处只用 `dropProps` 补拖拽
+- **弹窗内已有粘贴实现的，必须传 `enabled: false`**：日记配图（simple-note）自带 React `onPaste`，天机阁物品弹窗（`ItemEditor`）在打开激活态自行挂载 `window` 级图片 `paste` 监听（无需先点击聚焦弹窗内部即可 `Ctrl+V` 粘图，焦点在文本框且剪贴板含纯文本时放行原生文本粘贴，关闭自动解绑）；这两处对 `useFileUpload` 保持 `enabled: false`，只用 `dropProps` 补拖拽，防止重复触发
 - 弹窗关闭时传 `enabled: false / !showEditor`，避免关闭状态下仍接管粘贴
 - 粘贴 JSON 文本的入口（耗知通、天机阁存档、简单记备份）用 `textHandler` 先 `JSON.parse` 校验，成功才消费这次粘贴；灌回原有 `<input type="file">` 用 `setInputFiles()`，导入按钮逻辑不用改
 - **移动端不获益**：手机浏览器不向页面派发粘贴事件，移动端仍走系统文件选择器
@@ -306,7 +307,7 @@ const { isDragging, dropProps } = useFileUpload({
 ### 7.2 爆款开头生成器 (hook-generator)
 - 从 Ai Hook Lab 项目整合
 - **密码保护**: 需输入正确密码才能使用，验证状态保存在 localStorage（`hook-generator-auth`）
-- 调用 DeepSeek API (`/api/generate`)
+- 调用 DeepSeek API (`/api/generate`)，接入 `lib/upstash.ts` 统一 `getClientIp` 与 `checkRateLimitWithFallback`（`generate:<ip>`，每 IP 每分钟 5 次，Upstash 跨实例共享 + fail-open 内存 Map 降级；保持 `enable_thinking: false`）
 - API 配置在 `.env.local`：`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL`
 - 支持多平台（小红书、抖音等）、多内容类型
 - 生成 10 个不同风格的开头，含评分和理由
@@ -321,9 +322,9 @@ const { isDragging, dropProps } = useFileUpload({
 - **服务端解析**: 抖音（视频 + 图文）、B站（视频，通过平台公开接口直接解析）
 - **已移除**: 西瓜视频（2026-10-13，使用率低且原页面抓取早已失效）、海外短视频平台解析及前端直连模式开关（2026-12-29，收敛至国内四平台并移除外部付费 API 依赖），相关代码/文案/FAQ 已一并删除
 - **Fallback**: 快手（`kuaishou.com` / `v.kuaishou.com`）、小红书（`xiaohongshu.com` / `xhslink.com`）自动识别并引导跳转第三方去水印工具（`https://douyin.wtf/`）
-- API 路由: `/api/video-parse`，IP 速率限制每 IP 每分钟 10 次
-  - **走 Upstash 跨实例共享计数**（`lib/upstash.ts` 的 `checkSharedRateLimit`）。
-    原先是进程内 Map，Serverless 下每个实例各记一份、冷启动即清零，等于没有限流。
+- API 路由: `/api/video-parse`，统一通过 `lib/upstash.ts` 的 `getClientIp` 提取可信 IP，限流走 `checkRateLimitWithFallback`（`video:<ip>`，每 IP 每分钟 10 次）
+  - **走 Upstash 跨实例共享计数 + fail-open 内存 Map 降级**（`lib/upstash.ts`）。
+    原先是进程内 Map，Serverless 下每个实例各记一份、冷启动即清零，等于没有限流；Upstash 不可用时自动降级回进程内内存限流，既不 500 也不完全裸奔。
     因为现在每次未命中缓存都要开 Chromium，抗滥用比之前重要得多。
 - **抖音解析流程**（2026-10 重写，原实现已完全失效）:
   ```
@@ -379,10 +380,10 @@ const { isDragging, dropProps } = useFileUpload({
 
 ### 7.6 毁灭地球的电磁炮 (earth-cannon)
 - 全屏 Canvas 互动小游戏，纯前端实现
-- 动画状态机：idle → charging → firing → beam → impact → explosion → aftermath
-- 视觉元素：星空背景、卡通汪星人（太空头盔+呼吸动画+摇尾巴）、电磁炮（金属质感+能量线圈+蓝色辉光）、地球（渐变球体+大陆纹理+大气层）
-- 爆炸效果：裂纹扩散、碎片粒子系统、冲击波环、闪光
-- 点击"再来一次"可重置场景重新体验
+- 动画状态机：idle → charging → firing → beam → impact → explosion → aftermath；支持短按（<200ms 连续 5 发毁灭）与长按蓄力一发毁灭
+- 视觉元素：星空背景、卡通汪星人（太空头盔+呼吸动画+摇尾巴）、电磁炮（金属质感+能量线圈+蓝色辉光）、地球（离屏无缝循环纹理缓存：通过经度周期映射预渲染地表与云层条带，每帧仅水平滚动采样并叠加固定球体光照遮罩，实现流畅自转且零每帧噪声重算）
+- 爆炸效果：裂纹扩散、岩浆渗透、碎片粒子系统、冲击波环、闪光
+- 点击"再来一次"可重置场景重新体验（已清理未绑定死代码 `handleFire`）
 
 ### 7.7 简单记 (simple-note)
 - 轻量级日记工具，按日期记录生活
@@ -399,7 +400,7 @@ const { isDragging, dropProps } = useFileUpload({
 - **自动通道选择**: aria2 本地多线程 > CORS 直连 > 服务器中转，优先使用最优通道
 - **自动测速选线程**: 探测成功后自动测试 1/2/4/8/16/32 线程速度，推荐最优线程数
 - **aria2 集成**: 页面加载时自动检测 aria2 RPC，支持手动配置主机/端口/密钥
-- **断点续传**: 下载中断自动保存进度到 IndexedDB，下次探测同一链接时可继续下载
+- **断点续传**: 下载中断自动保存进度到 IndexedDB（`lib/download-db.ts`，v1 库），主键统一为剥离已知 GitHub 镜像代理前缀后的**原始规范 URL**（`normalizeDownloadUrl`），当前实际使用的镜像或直链保存在独立字段 `activeUrl`；同时记录 `chunkSize`、`chunkCount` 并按分片索引对齐存储 `chunkBuffers: (ArrayBuffer | null)[]`（避免乱序分片压缩错位）。切换 GitHub 镜像后可无缝命中同一条续传记录并沿用分片边界；续传前校验 `fileSize` 与分片元数据，不一致时自动安全重置，并兼容读取与清理旧版镜像键记录
 - **GitHub 镜像自动测速**: 识别 GitHub Releases 链接，自动测试多个镜像源选最快
 - **数据存储**: IndexedDB（`lib/download-db.ts`），下载完成或手动清除后自动删除
 - **网盘链接支持**: 自动识别夸克/阿里/百度/115/天翼/迅雷网盘分享链接
@@ -415,7 +416,9 @@ const { isDragging, dropProps } = useFileUpload({
 ### 7.9 天机阁 (tianjige)
 - 3D 家居收纳工具，使用 Three.js 渲染房间和家具，一览无余
 - **数据存储**: IndexedDB（`lib/tianjige-db.ts`）
-- **核心组件**: `components/tianjige/Scene3D.tsx`
+- **核心组件**: `components/tianjige/Scene3D.tsx`、`useTianjigeState.ts`、`roomBounds.ts`（X/Z 轴独立边界与旋转包围盒纯函数）
+- **非正方形房间边界钳制**: 家具新增、拖拽吸附、旋转/缩放保存、自定义房间尺寸变更及上帝视角相机平移/缩放均按 `roomWidth`（X 轴）与 `roomDepth`（Z 轴）独立钳制；正方形房间行为与原版一致，非正方形房间不越短边墙且完整利用长边空间，所有变更均兼容 50 步撤销/重做
+- **物品照片粘贴**: `ItemEditor` 打开激活态自动挂接 `window` 级 `paste` 监听，无需先点击聚焦弹窗内部即可直接 `Ctrl+V` 粘贴图片；焦点位于文本输入区且剪贴板含纯文本时严格放行原生粘贴，关闭弹窗自动卸载无残留
 - **功能**: 预设场景（客厅/卧室/厨房等）、自定义场景管理、家具添加/移动、家具编辑（**两处入口**：① 选中家具后，在物品面板点「✏️ 编辑家具」按钮；② 直接在 3D 场景中操作 —— 触屏**长按家具 500ms**，桌面**右键点击家具**。支持重命名、改色、移动位置、旋转、缩放、删除）、物品记录（名称/分类/数量/价格/照片）、场景数据导入/导出
 - **场景管理**: 底部工具栏"管理场景"按钮打开场景管理弹窗，支持新建/复制/删除场景（**预设场景也可删除**，代码未做区分）、JSON 导出/导入（导入时弹窗让用户二选一：「合并模式」只添加新场景，或「⚠️ 替换模式」清空后整体替换）
 
@@ -506,7 +509,7 @@ const { isDragging, dropProps } = useFileUpload({
   - 📋 复制 Markdown / ⬇ 下载 .md / ⬇ 下载 .html（复用 `lib/html-export.ts` 的 GitHub 风格 HTML）
 - **pdf.js worker 本地化**: worker 文件复制到 `public/pdfjs/pdf.worker.min.mjs`，`GlobalWorkerOptions.workerSrc` 指向本地（`application/javascript` MIME 验证通过，ESM worker 正常加载）
 - **依赖**: `pdfjs-dist` v6（客户端动态导入，独立 chunk ~428KB，首次使用才加载；Node 环境需用 legacy build，浏览器端用现代 build）
-- **API 路由**: `/api/pdf-to-md`（POST `{ pages: string[] }`，每页提取文本）— 速率限制每 IP 每分钟 10 次，页数上限 100，字符上限 200K
+- **API 路由**: `/api/pdf-to-md`（POST `{ pages: string[] }`，每页提取文本）— 接入 `lib/upstash.ts` 统一 `getClientIp` 与 `checkRateLimitWithFallback`（`pdf2md:<ip>`，每 IP 每分钟 10 次，Upstash 跨实例共享 + fail-open 内存 Map 降级；保持 `enable_thinking: false`），页数上限 100，字符上限 200K
 
 ### 7.12 Human Benchmark (human-benchmark)
 - 网站工具，归类于「网站工具」分类
@@ -553,16 +556,14 @@ const { isDragging, dropProps } = useFileUpload({
 - 基于开源项目 DanmuAI
 
 ### 7.18 PDF 转 Office (pdf-to-office)
-- **⚠️ 当前不做正文转换**：只读取 PDF 的**页数**，然后按页数生成一个框架 ——
-  docx 每页一个「[第 N 页]」段落、xlsx 两列（页码/内容）、pptx 每页一张幻灯片，
-  正文一律填占位串「此页文本需使用专业工具提取」。**全文没有任何文本提取调用**
-  （没有 pdfjs 的 `getTextContent`），因为它是纯前端实现，提取质量达不到可用水平
-- 页面上有一行小字如实说明：「纯前端 PDF 文本提取功能有限，如需完整内容转换请使用专业工具」
-- 因此 `lib/tools.ts` 的描述写的是「导出 Word/Excel/PPT 的页数框架，不提取 PDF 正文」，
-  `lib/faq.ts` 的对应问答也照这个口径写，并把用户引到「PDF → MD/HTML」那条真能提取文字的管线
-- **若将来要补全这个工具**：`pdfjs-dist` 项目里已经有了（`lib/pdf2md.ts` 在用），
-  把提取出来的文字按页灌进 docx/xlsx/pptx 即可；补全后要同步改上述两处文案
-- 遗留：`client.tsx` 里的 `pageContents` 和 `header` 两个变量构建后从未被使用，是死代码
+- 纯前端提取 PDF 原生文本层并导出 Word（`.docx`）、Excel（`.xlsx`）、PowerPoint（`.pptx`），核心逻辑抽离在 `lib/pdf-to-office.ts`
+- **文本提取**: 复用项目已有 `pdfjs-dist` 动态导入与本地 Worker（`/pdfjs/pdf.worker.min.mjs`），逐页提取文本项按坐标 `y` 聚行、`x` 间隙补空格、行距聚类分段，并在 `finally` 中 `loadingTask.destroy()` 释放内存；全链路经 `sanitizeXmlText` 剔除 XML 1.0 非法控制字符与孤立 UTF-16 代理项
+- **格式生成**:
+  - `.docx`（`docx`）：按页写入页标题与提取段落（`Packer.toArrayBuffer` 输出）
+  - `.xlsx`（`xlsx`）：生成 `概览` 表 + 按页工作表（超过 50 页自动合并为结构化 `全文内容` 表），严格满足 Sheet 名 ≤ 31 字符且单单元格按 32,000 安全切分（≤ 32,767 上限）
+  - `.pptx`（`pptxgenjs`）：16:9 封面 + 按页内容幻灯片，单页行数过多时按视觉行宽自动拆分为 `第 N 页 (续)` / `第 N 页 (续 k)` 防画布溢出
+- **扫描件兜底与资源释放**: 统计真实提取页数与字数；若提取字符数为 0（纯图片/扫描件），结果卡片明确提示「未检测到可选中文本层（可能为扫描件），本次仅生成页码框架；如需识别图片文字可使用『MD/HTML/PDF 互转 → PDF 转 Markdown（AI 增强）』」；缓存当前文件提取结果支持快速切换格式重转，并在切文件、重转、重置及组件卸载时统一 `URL.revokeObjectURL` 释放内存
+- **客服知识库同步**: `lib/tools.ts`、`lib/faq.ts` 已于 `13执行`（2026-12-29）同步更新为现行口径（支持纯前端提取真实文本层，纯扫描件仅生成页码框架并引导使用 AI 增强转换）
 
 ### 7.19 网易UU远程 下载 (uuremote)
 - 网站工具，归类于「网站工具」分类，站内下载页（非跳转）
@@ -652,7 +653,7 @@ DEEPSEEK_MODEL=deepseek-v4.1-flash
 ALIST_URL=https://alist.example.com
 ALIST_TOKEN=
 
-# AI 客服的共享限流（Upstash for Redis，由 Vercel 集成自动注入）
+# 跨实例共享限流与抖音解析缓存（Upstash for Redis，由 Vercel 集成自动注入；服务于 /api/chat、/api/generate、/api/pdf-to-md、/api/video-parse）
 KV_REST_API_URL=https://xxx.upstash.io
 KV_REST_API_TOKEN=xxx
 
@@ -699,7 +700,7 @@ DY_COOKIES=ttwid=...; sessionid=...; UIFID=...
 | turndown | HTML → Markdown 转换（md-to-html 工具，运行时动态导入） |
 | html2canvas | HTML 整页截图（md-to-html 工具「图片形式」PDF，运行时动态导入） |
 | jspdf | 图片型 PDF 合成（md-to-html 工具「图片形式」PDF，运行时动态导入） |
-| pdfjs-dist | PDF 文本提取（md-to-html 的 PDF→MD 功能，运行时动态导入） |
+| pdfjs-dist | PDF 文本提取（md-to-html 的 PDF→MD 与 pdf-to-office 的真文本提取，运行时动态导入） |
 | react-image-crop | 交互式图片裁剪选区（image-crop 工具） |
 | @sparticuz/chromium + puppeteer-core | 抖音解析用的无头 Chromium（Serverless 专用构建，运行时动态导入，见 7.4） |
 | alist | 网盘解析服务（外部部署，非 npm 包） |
@@ -772,8 +773,8 @@ lang: 'zh-CN'
     `app/tools/site/[slug]/client.tsx` 里，那是个带 `'use client'` 的模块 ——
     服务端路由 import 它拿到的是客户端引用，读不到实际的值。要同时喂给详情页和客服，
     只能抽到 `lib/site-features.ts`。**新增外部网站时，功能特点加在这个文件里**
-  - **知识体积（2026-10-23 新增网易UU远程并修复下载链接后实测）**：工具目录 5,285 字符 + FAQ 17,924 字符 +
-    外部网站功能特点 2,524 字符 = **25,733 字符**（上一轮 2026-09-16 为 25,503）。
+  - **知识体积（2026-12-29 `13执行` 同步后实测）**：工具目录（58 个）5,340 字符 + FAQ（130 条）17,438 字符 +
+    外部网站功能特点（25 个）2,524 字符 = **25,302 字符**（上一轮 2026-10-23 为 25,733）。
     **注意这个数字极易过时**：每次增删 FAQ 条目都要重算，见下方「知识体积维护」
   - **关键结论**：**不需要向量数据库 / RAG**；全量注入 system prompt 反而更准（不会漏召），成本极低
   - **system prompt 的 12 条硬性规则**（`app/api/chat/route.ts`）：只依据资料回答、禁止编造；
@@ -949,6 +950,19 @@ lang: 'zh-CN'
   - 抽离 `lib/office-to-pdf.ts`，以 `jszip` + `DOMParser` 解析 `.docx`/`.pptx`、以 `xlsx` 解析 `.xlsx`，补全 OLE2/损坏/空内容中文提示
   - 嵌入同源 `/fonts/noto-sans-sc-regular.ttf`（`subset: true`）+ 8s 超时 jsDelivr 回退 + Helvetica 降级提示，绘制前按 `font.getCharacterSet()` 预过滤 Unicode 码点防 `cannot encode`
   - 端到端冒烟脚本实测通过（含中文+英文数字+标点+Emoji+生僻字样本、多页分页、Helvetica 降级及异常文件拦截），均输出有效 `%PDF-`
+- [x] **11执行（3 项高复杂度技术债重构，2026-12-29）** —— 零新增依赖完成：
+  - `pdf-to-office` 真文本提取：抽离 `lib/pdf-to-office.ts` 复用 `pdfjs-dist` 逐页提取文本层并写入 `.docx`/`.xlsx`/`.pptx`，含 XML 字符清理、Excel 长度/表名保护、PPTX 自动续页、扫描件零文本提示与 `ObjectURL` 释放
+  - 后端可信 IP 与共享限流统一：`lib/upstash.ts` 新增 `getClientIp`（`x-real-ip` 优先，回退 `x-forwarded-for` 最右有效段）与 `checkRateLimitWithFallback`（fail-open 内存 Map 降级），覆盖 `/api/chat`、`/api/generate`（5/min）、`/api/pdf-to-md`（10/min）、`/api/video-parse`（10/min），三处 DeepSeek 路由均保留 `enable_thinking: false`
+  - `fast-download` 断点续传主键重构：`lib/download-db.ts` 改为剥离已知镜像前缀后的原始规范 URL 主键，独立保存 `activeUrl`/`chunkSize`/`chunkCount`，修复乱序分片 `chunkBuffers` 压缩错位并补齐 `fileSize` 与旧版 v1 镜像键兼容清理
+- [x] **12执行（天机阁与地球大炮收尾 + 文档同步，2026-12-29）** —— 零新增依赖完成：
+  - `tianjige`：抽离 `components/tianjige/roomBounds.ts` 实现非正方形房间 X/Z 轴独立边界钳制与旋转包围盒校正（覆盖新增/拖拽/旋转缩放/尺寸变更/上帝视角平移缩放，正方形行为不变且兼容 50 步撤销重做）；`ItemEditor` 改用激活态 `window` 级图片 `paste` 监听解决未聚焦 `Ctrl+V` 失效并保护输入框原生文本粘贴
+  - `earth-cannon`：将静态首帧 `earthCache` 重构为无缝循环离屏地表/云层纹理 + 固定球体光照遮罩，恢复平滑地球自转且零每帧噪声计算；清理死代码 `handleFire` 与未读字段 `isQuickShot`
+- [x] **13执行（AI 客服知识库口径同步，2026-12-29）** —— 零新增依赖完成：
+  - `lib/tools.ts` 与 `lib/faq.ts` 拉齐 `pdf-to-office`（真实文本层提取与扫描件兜底引导）及 `fast-download`（支持 GitHub 镜像切换断点续传与文件大小/分片校验）两处旧口径
+  - 精确重算 `PROJECT.md` §13 AI 客服知识库体积：工具目录 5,340 + FAQ 17,438 + 外部网站 2,524 = **25,302 字符**（58 工具 / 130 FAQ / 25 外站），并更新 §7.18 备注
+- [x] **15执行（2 处实机观察微调收口，2026-12-30）** —— 零新增依赖完成：
+  - `md-to-html` Tab 2（`HtmlToPdfContent`）：保持粘贴模式 `<textarea>` 位于稳定 React 节点，消除空框输入首字时因条件渲染分支切换导致的短暂失焦（DOMPurify 双层净化不变）
+  - `fast-download`：`< 1MB` 小文件推荐 `autoThreadCount = 4` 时同步 `setThreadCount(4)`（仅在未命中合法断点续传时同步），确保界面显示与实际分片线程数一致；命中合法续传记录时优先沿用 `state.threadCount`
 - [ ] 右上角在线人数功能（计划接入实时统计）
 - [ ] Git 上传 + Vercel 部署
 - [ ] 开发工具分类的工具补充

@@ -74,128 +74,135 @@ interface Ember { x: number; y: number; vx: number; vy: number; life: number; ma
 interface Lava { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; r: number; }
 
 // ===== 缓存 =====
-let earthCache: HTMLCanvasElement | null = null;
-let earthCacheSize = 0;
+interface EarthTextureCache {
+  radiusKey: number;
+  texW: number;
+  texH: number;
+  surface: HTMLCanvasElement;
+  clouds: HTMLCanvasElement;
+  shading: HTMLCanvasElement;
+}
+
+let earthCache: EarthTextureCache | null = null;
 let nebulaCache: HTMLCanvasElement | null = null;
 let nebulaCacheSize = 0;
 
-// ===== 地球纹理（NASA Blue Marble 配色）=====
-function renderEarthTexture(r: number, t: number): HTMLCanvasElement {
-  const size = Math.ceil(r * 2.4);
-  if (earthCache && earthCacheSize === size) return earthCache;
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d')!;
-  const cx = size / 2, cy = size / 2;
+// ===== 地球离屏纹理缓存（NASA Blue Marble 配色 + 水平无缝循环自转，零每帧噪声重算）=====
+function getEarthTextures(r: number): EarthTextureCache {
+  const radiusKey = Math.max(16, Math.round(r));
+  if (earthCache && earthCache.radiusKey === radiusKey) return earthCache;
+
+  // 2:1 无缝水平循环纹理条带（宽 = 4r 对应 360° 经度，高 = 2r 对应南北极）
+  const texH = Math.max(128, Math.round(radiusKey * 2));
+  const texW = texH * 2;
   const noise = new SimplexNoise(12345);
 
-  // 海洋基底 — NASA Blue Marble 深海色
-  const oceanGrad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
-  oceanGrad.addColorStop(0, '#1a5fa8');   // 浅海
-  oceanGrad.addColorStop(0.3, '#0d3a6e'); // 中等深度
-  oceanGrad.addColorStop(0.7, '#0a1e4a'); // 深海
-  oceanGrad.addColorStop(1, '#060e28');   // 极深海
-  ctx.fillStyle = oceanGrad;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 大陆 — 用 noise 生成
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  const imgData = ctx.getImageData(0, 0, size, size);
+  // 1. 地表无缝循环纹理（通过 cos/sin 经度周期映射，保证左右边界 0 与 2π 无缝衔接）
+  const surface = document.createElement('canvas');
+  surface.width = texW;
+  surface.height = texH;
+  const sCtx = surface.getContext('2d')!;
+  const imgData = sCtx.createImageData(texW, texH);
   const data = imgData.data;
-  const offset = (t * 0.012) % (r * 4);
 
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      const dx = px - cx, dy = py - cy;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > r) continue;
+  for (let py = 0; py < texH; py++) {
+    const ny = (py / (texH - 1)) * 2 - 1; // -1 (北极) ~ +1 (南极)
+    const lat = Math.abs(ny);
+    for (let px = 0; px < texW; px++) {
+      const lon = (px / texW) * Math.PI * 2;
+      const cx = Math.cos(lon);
+      const cz = Math.sin(lon);
 
-      const nx = (dx + offset) / r;
-      const ny = dy / r;
-      const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-
-      // 多层 noise 生成大陆
-      const continent = noise.fbm(nx * 2.2, ny * 2.2, 5);
-      const detail = noise.fbm(nx * 6, ny * 6, 3) * 0.3;
-      const mountain = noise.fbm(nx * 12, ny * 12, 2) * 0.15;
+      // 周期映射采样 2D fbm，水平滚动 360° 零接缝
+      const continent = noise.fbm(cx * 1.45 + 2.5, ny * 2.1 + cz * 0.95, 5);
+      const detail = noise.fbm(cx * 3.8 + 11.3, ny * 5.2 + cz * 2.5, 3) * 0.3;
+      const mountain = noise.fbm(cx * 7.6 + 23.7, ny * 9.5 + cz * 4.8, 2) * 0.15;
       const val = continent + detail + mountain;
-      const lat = Math.abs(ny); // 纬度（用于冰盖和颜色分区）
 
-      const idx = (py * size + px) * 4;
+      const idx = (py * texW + px) * 4;
+      let rr = 13, gg = 58, bb = 110; // 深海基色
 
-      // NASA Blue Marble 颜色分层
       if (val > 0.18) {
-        // 陆地
-        if (lat > 0.7) {
-          // 极地冰盖 — 白色
-          data[idx] = 230; data[idx + 1] = 238; data[idx + 2] = 242;
-        } else if (lat > 0.5) {
-          // 高纬度苔原 — 灰绿
-          const g = val > 0.35 ? '#6b8a6b' : '#5a7a5a';
-          data[idx] = parseInt(g.slice(1, 3), 16);
-          data[idx + 1] = parseInt(g.slice(3, 5), 16);
-          data[idx + 2] = parseInt(g.slice(5, 7), 16);
+        // 陆地（NASA Blue Marble 分层配色）
+        if (lat > 0.72) {
+          rr = 230; gg = 238; bb = 242; // 极地冰盖
+        } else if (lat > 0.52) {
+          if (val > 0.35) { rr = 107; gg = 138; bb = 107; }
+          else { rr = 90; gg = 122; bb = 90; }
         } else if (val > 0.38) {
-          // 沙漠/戈壁 — 黄褐色
-          const d = val > 0.5 ? '#c4a862' : '#b89850';
-          data[idx] = parseInt(d.slice(1, 3), 16);
-          data[idx + 1] = parseInt(d.slice(3, 5), 16);
-          data[idx + 2] = parseInt(d.slice(5, 7), 16);
+          if (val > 0.5) { rr = 196; gg = 168; bb = 98; }
+          else { rr = 184; gg = 152; bb = 80; }
         } else if (val > 0.3) {
-          // 温带森林 — 中绿
-          data[idx] = 61; data[idx + 1] = 122; data[idx + 2] = 58;
+          rr = 61; gg = 122; bb = 58; // 温带森林
         } else {
-          // 热带森林 — 深绿
-          data[idx] = 29; data[idx + 1] = 74; data[idx + 2] = 29;
+          rr = 29; gg = 74; bb = 29; // 热带森林
         }
       } else if (val > 0.08) {
-        // 浅海/大陆架 — 亮蓝
-        data[idx] = 30; data[idx + 1] = 90; data[idx + 2] = 138;
+        rr = 30; gg = 90; bb = 138; // 浅海/大陆架
+      } else {
+        // 随纬度轻微变化的深海层次
+        const deep = Math.max(0, 1 - lat * 0.45);
+        rr = Math.round(8 + 14 * deep);
+        gg = Math.round(28 + 46 * deep);
+        bb = Math.round(68 + 68 * deep);
       }
-      // 深海保持原渐变
 
-      // 光照 — 左上方光源
-      const lightDir = { x: -0.4, y: -0.35, z: 0.85 };
-      const light = Math.max(0, nx * lightDir.x + ny * lightDir.y + nz * lightDir.z);
-      const shade = 0.25 + light * 0.75;
-      data[idx] = Math.floor(data[idx] * shade);
-      data[idx + 1] = Math.floor(data[idx + 1] * shade);
-      data[idx + 2] = Math.floor(data[idx + 2] * shade);
+      data[idx] = rr;
+      data[idx + 1] = gg;
+      data[idx + 2] = bb;
+      data[idx + 3] = 255;
     }
   }
-  ctx.putImageData(imgData, 0, 0);
-  ctx.restore();
+  sCtx.putImageData(imgData, 0, 0);
 
-  // 云层
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.globalAlpha = 0.22;
-  ctx.globalCompositeOperation = 'screen';
-  for (let py = 0; py < size; py += 2) {
-    for (let px = 0; px < size; px += 2) {
-      const ddx = px - cx, ddy = py - cy;
-      if (Math.sqrt(ddx * ddx + ddy * ddy) > r) continue;
-      const cloud = noise.fbm((ddx + offset) / r * 4 + 100, ddy / r * 4 + 100, 4);
-      if (cloud > 0.18) {
-        const a = (cloud - 0.18) * 1.0;
-        ctx.fillStyle = `rgba(255,255,255,${a})`;
-        ctx.fillRect(px, py, 2, 2);
+  // 2. 云层无缝循环纹理（略快于地表自转，增加球面层次感）
+  const clouds = document.createElement('canvas');
+  clouds.width = texW;
+  clouds.height = texH;
+  const cCtx = clouds.getContext('2d')!;
+  for (let py = 0; py < texH; py += 2) {
+    const ny = (py / (texH - 1)) * 2 - 1;
+    for (let px = 0; px < texW; px += 2) {
+      const lon = (px / texW) * Math.PI * 2;
+      const cx = Math.cos(lon);
+      const cz = Math.sin(lon);
+      const cloud = noise.fbm(cx * 2.6 + 100, ny * 3.8 + cz * 1.9 + 100, 4);
+      if (cloud > 0.16) {
+        const a = Math.min(0.85, (cloud - 0.16) * 1.15);
+        cCtx.fillStyle = `rgba(255,255,255,${a})`;
+        cCtx.fillRect(px, py, 2, 2);
       }
     }
   }
-  ctx.restore();
 
-  earthCache = c;
-  earthCacheSize = size;
-  return c;
+  // 3. 固定球体光照遮罩（左上方光源，光照固定、大陆与云层在光照下自转）
+  const shadeSize = Math.ceil(radiusKey * 2.2);
+  const shading = document.createElement('canvas');
+  shading.width = shadeSize;
+  shading.height = shadeSize;
+  const shCtx = shading.getContext('2d')!;
+  const scx = shadeSize / 2;
+  const scy = shadeSize / 2;
+
+  const shadowGrad = shCtx.createRadialGradient(
+    scx - radiusKey * 0.38,
+    scy - radiusKey * 0.34,
+    radiusKey * 0.15,
+    scx,
+    scy,
+    radiusKey * 1.05,
+  );
+  shadowGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  shadowGrad.addColorStop(0.55, 'rgba(0,8,24,0.12)');
+  shadowGrad.addColorStop(0.82, 'rgba(2,8,26,0.52)');
+  shadowGrad.addColorStop(1, 'rgba(2,6,20,0.82)');
+  shCtx.fillStyle = shadowGrad;
+  shCtx.beginPath();
+  shCtx.arc(scx, scy, radiusKey, 0, Math.PI * 2);
+  shCtx.fill();
+
+  earthCache = { radiusKey, texW, texH, surface, clouds, shading };
+  return earthCache;
 }
 
 // ===== 星云缓存 =====
@@ -268,13 +275,42 @@ function drawEarth(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
   ctx.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
   ctx.fill();
 
-  // 纹理
-  const tex = renderEarthTexture(r, t);
+  // 纹理（基于离屏无缝缓存水平滚动绘制，恢复平滑自转且零每帧噪声开销）
+  const tex = getEarthTextures(r);
+  const stripW = r * 4;
+  const stripH = r * 2;
+  const surfaceScroll = ((t * stripW * 0.032) % stripW + stripW) % stripW;
+  const cloudScroll = ((t * stripW * 0.046) % stripW + stripW) % stripW;
+
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
-  ctx.drawImage(tex, cx - tex.width / 2, cy - tex.height / 2);
+
+  // 海洋基底兜底
+  ctx.fillStyle = '#0a1e4a';
+  ctx.fillRect(cx - r, cy - r, stripH, stripH);
+
+  // 无缝平铺滚动地表纹理
+  const sx = cx - r - surfaceScroll;
+  ctx.drawImage(tex.surface, sx, cy - r, stripW, stripH);
+  ctx.drawImage(tex.surface, sx + stripW, cy - r, stripW, stripH);
+
+  // 无缝平铺滚动云层纹理
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  ctx.globalCompositeOperation = 'screen';
+  const clx = cx - r - cloudScroll;
+  ctx.drawImage(tex.clouds, clx, cy - r, stripW, stripH);
+  ctx.drawImage(tex.clouds, clx + stripW, cy - r, stripW, stripH);
+  ctx.restore();
+
+  // 叠加固定左上方球体光照遮罩
+  ctx.drawImage(
+    tex.shading,
+    cx - tex.shading.width / 2,
+    cy - tex.shading.height / 2,
+  );
   ctx.restore();
 
   // 裂纹
@@ -1041,7 +1077,6 @@ export default function EarthCannonPage() {
     isCharging: false,
     chargeStartTime: 0,
     fullChargeShot: false,
-    isQuickShot: false,
     startTime: 0,
     screenShake: 0,
     lastFrame: 0,
@@ -1554,25 +1589,6 @@ export default function EarthCannonPage() {
     };
   }, [initStars]);
 
-  const handleFire = useCallback(() => {
-    const state = stateRef.current;
-    if (state.phase !== 'idle' && state.phase !== 'aftermath') return;
-    if (state.phase === 'aftermath') {
-      state.phase = 'idle';
-      state.particles = []; state.debris = []; state.meteors = [];
-      state.smoke = []; state.embers = []; state.lava = [];
-      state.screenShake = 0; state.shotCount = 0; state.damageLevel = 0; state.fullChargeShot = false; state.isQuickShot = false;
-      earthCache = null; nebulaCache = null;
-      state.stars = initStars(window.innerWidth, window.innerHeight);
-      state.startTime = performance.now();
-    }
-    state.shotCount++;
-    state.phase = 'charging';
-    state.phaseTime = performance.now();
-    setShowButton(false);
-    setPhase('charging');
-  }, [initStars]);
-
   // 按住开始 — 进入蓄力待判断
   const handlePressStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault();
@@ -1582,7 +1598,7 @@ export default function EarthCannonPage() {
       state.phase = 'idle';
       state.particles = []; state.debris = []; state.meteors = [];
       state.smoke = []; state.embers = []; state.lava = [];
-      state.screenShake = 0; state.shotCount = 0; state.damageLevel = 0; state.fullChargeShot = false; state.isQuickShot = false;
+      state.screenShake = 0; state.shotCount = 0; state.damageLevel = 0; state.fullChargeShot = false;
       earthCache = null; nebulaCache = null;
       state.stars = initStars(window.innerWidth, window.innerHeight);
       state.startTime = performance.now();
@@ -1604,7 +1620,6 @@ export default function EarthCannonPage() {
       // 快速点击 → 直接触发，跳过蓄力
       state.shotCount++;
       state.fullChargeShot = false;
-      state.isQuickShot = true;
       state.phase = 'firing';
       state.phaseTime = performance.now();
       state.screenShake = 1.2;
@@ -1615,7 +1630,6 @@ export default function EarthCannonPage() {
       if (elapsed >= chargeTime * 1000) {
         // 蓄力完成 → 全力发射
         state.fullChargeShot = true;
-        state.isQuickShot = false;
         state.phase = 'charging';
         state.phaseTime = performance.now();
         setShowButton(false);

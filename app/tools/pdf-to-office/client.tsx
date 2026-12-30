@@ -1,16 +1,19 @@
 'use client';
 import { useToolHistory } from '@/lib/useToolHistory';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import BackButton from '@/components/BackButton';
 import FullscreenButton from '@/components/FullscreenButton';
-import { PDFDocument } from 'pdf-lib';
-import { Document, Packer, Paragraph, TextRun } from 'docx';
-import * as XLSX from 'xlsx';
-import PptxGenJS from 'pptxgenjs';
 import { useFileUpload } from '@/lib/useFileUpload';
-
-type OutputFormat = 'docx' | 'xlsx' | 'pptx';
+import {
+  type OutputFormat,
+  type ExtractedPdfDocument,
+  SCANNED_PDF_NOTICE,
+  formatFileSize,
+  getPdfPageCount,
+  extractPdfPages,
+  convertExtractedPdfToOffice,
+} from '@/lib/pdf-to-office';
 
 interface PdfInfo {
   name: string;
@@ -18,41 +21,65 @@ interface PdfInfo {
   pages: number;
 }
 
+interface ConvertResult {
+  url: string;
+  name: string;
+  format: OutputFormat;
+  pageCount: number;
+  pagesWithText: number;
+  totalChars: number;
+  isScanned: boolean;
+}
+
 export default function PdfToOffice() {
   useToolHistory('pdf-to-office');
   const [file, setFile] = useState<File | null>(null);
   const [pdfInfo, setPdfInfo] = useState<PdfInfo | null>(null);
+  const [extractedCache, setExtractedCache] = useState<ExtractedPdfDocument | null>(null);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>('docx');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [result, setResult] = useState<{ url: string; name: string } | null>(null);
+  const [result, setResult] = useState<ConvertResult | null>(null);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultUrlRef = useRef<string | null>(null);
 
-  const formatSize = (bytes: number) => {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  const revokeCurrentResultUrl = () => {
+    if (resultUrlRef.current) {
+      URL.revokeObjectURL(resultUrlRef.current);
+      resultUrlRef.current = null;
+    }
   };
 
+  useEffect(() => {
+    return () => {
+      revokeCurrentResultUrl();
+    };
+  }, []);
+
   const processFile = async (selectedFile: File) => {
-    if (selectedFile.type !== 'application/pdf') {
+    const isPdf =
+      selectedFile.type === 'application/pdf' ||
+      selectedFile.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
       setError('请选择 PDF 文件');
       return;
     }
+
+    revokeCurrentResultUrl();
     setError('');
     setResult(null);
+    setExtractedCache(null);
     setFile(selectedFile);
 
     try {
-      const arrayBuffer = await selectedFile.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(arrayBuffer);
+      const pages = await getPdfPageCount(selectedFile);
       setPdfInfo({
         name: selectedFile.name,
         size: selectedFile.size,
-        pages: pdfDoc.getPageCount(),
+        pages,
       });
     } catch {
-      setError('无法解析 PDF 文件，请检查文件是否损坏');
+      setError('无法解析 PDF 文件，请检查文件是否损坏或已加密');
       setFile(null);
       setPdfInfo(null);
     }
@@ -75,65 +102,32 @@ export default function PdfToOffice() {
     setError('');
 
     try {
-      const arrayBuffer = await file.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(arrayBuffer);
-      const pageCount = pdfDoc.getPageCount();
-      const baseName = file.name.replace(/\.pdf$/i, '');
-
-      // Build page content strings
-      const pageContents: string[] = [];
-      for (let i = 0; i < pageCount; i++) {
-        pageContents.push(`[第 ${i + 1} 页]\n（此页文本需使用专业工具提取）`);
+      const docData = extractedCache ?? (await extractPdfPages(file));
+      if (!extractedCache) {
+        setExtractedCache(docData);
       }
-      const header = `PDF 文件: ${file.name}\n页数: ${pageCount}\n大小: ${formatSize(file.size)}`;
 
-      if (outputFormat === 'docx') {
-        const children: Paragraph[] = [];
-        children.push(new Paragraph({ children: [new TextRun({ text: `PDF 文件: ${file.name}`, bold: true, size: 28 })] }));
-        children.push(new Paragraph({ children: [new TextRun({ text: `页数: ${pageCount}`, size: 24 })] }));
-        children.push(new Paragraph({ children: [new TextRun({ text: `大小: ${formatSize(file.size)}`, size: 24 })] }));
-        children.push(new Paragraph({ children: [] }));
-        for (let i = 0; i < pageCount; i++) {
-          children.push(new Paragraph({ children: [new TextRun({ text: `[第 ${i + 1} 页]`, bold: true, size: 24 })] }));
-          children.push(new Paragraph({ children: [new TextRun({ text: '（此页文本需使用专业工具提取）', size: 22 })] }));
-          children.push(new Paragraph({ children: [] }));
-        }
-        const doc = new Document({ sections: [{ children }] });
-        const buffer = await Packer.toBlob(doc);
-        const url = URL.createObjectURL(buffer);
-        setResult({ url, name: `${baseName}.docx` });
-      } else if (outputFormat === 'xlsx') {
-        const data: string[][] = [['页码', '内容']];
-        for (let i = 0; i < pageCount; i++) {
-          data.push([`第 ${i + 1} 页`, '（此页文本需使用专业工具提取）']);
-        }
-        const ws = XLSX.utils.aoa_to_sheet(data);
-        ws['!cols'] = [{ wch: 10 }, { wch: 60 }];
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'PDF内容');
-        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const url = URL.createObjectURL(blob);
-        setResult({ url, name: `${baseName}.xlsx` });
-      } else if (outputFormat === 'pptx') {
-        const pptx = new PptxGenJS();
-        pptx.title = baseName;
-        // Title slide
-        const titleSlide = pptx.addSlide();
-        titleSlide.addText(`PDF 文件: ${file.name}`, { x: 0.5, y: 1, w: '90%', fontSize: 24, bold: true, color: '333333' });
-        titleSlide.addText(`页数: ${pageCount} | 大小: ${formatSize(file.size)}`, { x: 0.5, y: 2, w: '90%', fontSize: 16, color: '666666' });
-        // Content slides
-        for (let i = 0; i < pageCount; i++) {
-          const slide = pptx.addSlide();
-          slide.addText(`第 ${i + 1} 页`, { x: 0.5, y: 0.3, w: '90%', fontSize: 20, bold: true, color: 'fb6400' });
-          slide.addText('此页文本需使用专业工具提取', { x: 0.5, y: 1.5, w: '90%', h: 3, fontSize: 14, color: '666666' });
-        }
-        const blob = await pptx.write({ outputType: 'blob' }) as Blob;
-        const url = URL.createObjectURL(blob);
-        setResult({ url, name: `${baseName}.pptx` });
-      }
+      const exported = await convertExtractedPdfToOffice(
+        docData,
+        { fileName: file.name, fileSize: file.size },
+        outputFormat,
+      );
+
+      revokeCurrentResultUrl();
+      const url = URL.createObjectURL(exported.blob);
+      resultUrlRef.current = url;
+
+      setResult({
+        url,
+        name: exported.fileName,
+        format: outputFormat,
+        pageCount: docData.pageCount,
+        pagesWithText: docData.pagesWithText,
+        totalChars: docData.totalChars,
+        isScanned: docData.isScanned,
+      });
     } catch {
-      setError('转换失败，请重试');
+      setError('转换失败，请检查 PDF 文件是否受密码保护或已损坏');
     } finally {
       setIsProcessing(false);
     }
@@ -148,9 +142,10 @@ export default function PdfToOffice() {
   };
 
   const handleReset = () => {
-    if (result) URL.revokeObjectURL(result.url);
+    revokeCurrentResultUrl();
     setFile(null);
     setPdfInfo(null);
+    setExtractedCache(null);
     setResult(null);
     setError('');
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -195,7 +190,7 @@ export default function PdfToOffice() {
               <p className="text-white/60 text-sm">
                 {isDragging ? '释放文件到这里' : '拖拽 PDF 到此，或点击选择文件，或按 Ctrl+V 粘贴'}
               </p>
-              <p className="text-white/30 text-xs mt-2">支持 .pdf 格式</p>
+              <p className="text-white/30 text-xs mt-2">支持 .pdf 格式 · 纯本地提取文本层，文件不上传服务器</p>
             </div>
           </div>
 
@@ -213,7 +208,7 @@ export default function PdfToOffice() {
                 <div className="bg-white/5 rounded-xl p-4 text-center">
                   <div className="text-xs text-white/40 mb-1">文件大小</div>
                   <div className="text-sm text-[#fb6400] font-semibold">
-                    {formatSize(pdfInfo.size)}
+                    {formatFileSize(pdfInfo.size)}
                   </div>
                 </div>
                 <div className="bg-white/5 rounded-xl p-4 text-center">
@@ -272,7 +267,7 @@ export default function PdfToOffice() {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    转换中...
+                    正在提取文本并生成...
                   </span>
                 ) : (
                   '开始转换'
@@ -292,9 +287,21 @@ export default function PdfToOffice() {
             <div className="glass-card p-6 animate-slide-up">
               <h2 className="text-base font-semibold text-white mb-4">转换完成</h2>
               <div className="bg-white/5 rounded-xl p-6 text-center">
-                <div className="text-4xl mb-3">✅</div>
-                <p className="text-white text-sm mb-1">{result.name}</p>
-                <p className="text-white/40 text-xs mb-4">文本内容已提取并保存为 {outputFormat.toUpperCase()} 文件</p>
+                <div className="text-4xl mb-3">{result.isScanned ? '⚠️' : '✅'}</div>
+                <p className="text-white text-sm font-medium mb-1">{result.name}</p>
+                {result.isScanned ? (
+                  <div className="mt-3 mb-4 max-w-xl mx-auto rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300 leading-relaxed">
+                    {SCANNED_PDF_NOTICE}
+                  </div>
+                ) : (
+                  <p className="text-white/50 text-xs mb-4">
+                    已从 {result.pagesWithText}/{result.pageCount} 页提取共{' '}
+                    <span className="text-[#fb6400] font-semibold">
+                      {result.totalChars.toLocaleString()}
+                    </span>{' '}
+                    字，并写入 {result.format.toUpperCase()} 文件
+                  </p>
+                )}
                 <div className="flex gap-3 justify-center">
                   <button
                     onClick={handleDownload}
@@ -303,15 +310,24 @@ export default function PdfToOffice() {
                     下载文件
                   </button>
                   <button
+                    onClick={() => {
+                      revokeCurrentResultUrl();
+                      setResult(null);
+                    }}
+                    className="px-5 py-2.5 bg-white/10 text-white/70 text-sm rounded-xl hover:bg-white/20 transition-all"
+                  >
+                    切换格式重转
+                  </button>
+                  <button
                     onClick={handleReset}
-                    className="px-6 py-2.5 bg-white/10 text-white/60 text-sm rounded-xl hover:bg-white/20 transition-all"
+                    className="px-5 py-2.5 bg-white/10 text-white/60 text-sm rounded-xl hover:bg-white/20 transition-all"
                   >
                     转换其他文件
                   </button>
                 </div>
               </div>
               <p className="text-xs text-white/30 mt-3 text-center">
-                提示：纯前端 PDF 文本提取功能有限，如需完整内容转换请使用专业工具
+                提示：本工具提取 PDF 原生文本层并按页/段落整理；复杂排版或图片内容请结合专业文档工具微调
               </p>
             </div>
           )}

@@ -1177,13 +1177,29 @@ function HtmlToPdfContent() {
             )
           ) : (
             // ── Paste / Upload ──
-            <>
-              {hasContent ? (
-                <>
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold text-white">
-                      {mode === 'upload' ? '📄 HTML 文件' : '✏️ HTML 源码'}
-                    </h2>
+            mode === 'upload' && !hasContent ? (
+              <div
+                {...dropProps}
+                onClick={handleReupload}
+                className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
+                  isDragging
+                    ? 'border-[#fb6400] bg-[#fb6400]/10'
+                    : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
+                }`}
+              >
+                <div className="text-3xl mb-2">📄</div>
+                <p className="text-white/50 text-sm">
+                  {isDragging ? '释放文件到这里' : '点击选择 .html 文件，或拖拽，或按 Ctrl+V 粘贴'}
+                </p>
+                <p className="text-white/30 text-xs mt-1">支持 .html、.htm 格式</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-sm font-semibold text-white">
+                    {mode === 'upload' ? '📄 HTML 文件' : '✏️ HTML 源码'}
+                  </h2>
+                  {hasContent && (
                     <div className="flex items-center gap-3">
                       {mode === 'upload' && (
                         <button
@@ -1200,39 +1216,16 @@ function HtmlToPdfContent() {
                         清空
                       </button>
                     </div>
-                  </div>
-                  <textarea
-                    value={htmlContent}
-                    onChange={(e) => setHtmlContent(e.target.value)}
-                    placeholder="在此输入或粘贴 HTML 代码..."
-                    className="flex-1 w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none font-mono leading-relaxed"
-                  />
-                </>
-              ) : mode === 'upload' ? (
-                <div
-                  {...dropProps}
-                  onClick={handleReupload}
-                  className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
-                    isDragging
-                      ? 'border-[#fb6400] bg-[#fb6400]/10'
-                      : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
-                  }`}
-                >
-                  <div className="text-3xl mb-2">📄</div>
-                  <p className="text-white/50 text-sm">
-                    {isDragging ? '释放文件到这里' : '点击选择 .html 文件，或拖拽，或按 Ctrl+V 粘贴'}
-                  </p>
-                  <p className="text-white/30 text-xs mt-1">支持 .html、.htm 格式</p>
+                  )}
                 </div>
-              ) : (
                 <textarea
                   value={htmlContent}
                   onChange={(e) => setHtmlContent(e.target.value)}
                   placeholder="在此输入或粘贴 HTML 代码..."
                   className="flex-1 w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none font-mono leading-relaxed"
                 />
-              )}
-            </>
+              </>
+            )
           )}
         </div>
 

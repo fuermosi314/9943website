@@ -251,7 +251,6 @@ export default function Scene3D() {
         onSave={state.handleSaveItem}
         onDelete={state.handleDeleteItem}
         setItemForm={state.setItemForm}
-        onPaste={state.handlePhotoPaste}
         onPhotoUpload={state.handlePhotoUpload}
         onRemovePhoto={state.removePhoto}
       />

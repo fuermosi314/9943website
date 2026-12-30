@@ -174,7 +174,7 @@ export default function SceneManager({
                 <button key={opt.value}
                   onClick={() => { setNewSceneRoomSize(opt.value); setNewSceneRoomWidth(opt.value); setNewSceneRoomDepth(opt.value); }}
                   className={`px-2 py-1 rounded text-xs transition-colors ${
-                    newSceneRoomSize === opt.value
+                    newSceneRoomWidth === opt.value && newSceneRoomDepth === opt.value
                       ? 'bg-[#fb6400] text-white'
                       : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'
                   }`}>
@@ -369,7 +369,7 @@ export default function SceneManager({
                     <button key={opt.value}
                       onClick={() => { setEditSceneRoomSize(opt.value); setEditSceneRoomWidth(opt.value); setEditSceneRoomDepth(opt.value); }}
                       className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${
-                        editSceneRoomSize === opt.value
+                        editSceneRoomWidth === opt.value && editSceneRoomDepth === opt.value
                           ? 'bg-[#fb6400] text-white'
                           : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'
                       }`}>

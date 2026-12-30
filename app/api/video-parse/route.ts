@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveDouyin } from '@/lib/douyin-browser';
-import { checkSharedRateLimit } from '@/lib/upstash';
+import { getClientIp, checkRateLimitWithFallback } from '@/lib/upstash';
 
 interface ParseResult {
   success: boolean;
@@ -259,10 +259,10 @@ const PARSERS: Record<string, (url: string) => Promise<ParseResult> | ParseResul
 };
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
-  // fail-open：Redis 不可用时放行（宁可防护弱一点，也不让限流设施成为故障点）
-  const allowed = await checkSharedRateLimit(`video:${ip}`, RATE_LIMIT_PER_MIN);
-  if (allowed === false) {
+  const ip = getClientIp(request);
+  // 优先走 Upstash 跨实例共享限流，Redis 不可用时自动 fail-open 降级回内存限流
+  const allowed = await checkRateLimitWithFallback(`video:${ip}`, RATE_LIMIT_PER_MIN);
+  if (!allowed) {
     return NextResponse.json({ error: '请求过于频繁，请稍后再试' }, { status: 429 });
   }
 

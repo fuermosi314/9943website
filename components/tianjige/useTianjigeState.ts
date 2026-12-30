@@ -17,6 +17,12 @@ import {
   importData,
 } from '@/lib/tianjige-db';
 import { FURNITURE_DEFAULTS, createRoom, createFurnitureMesh, createPresetScenes } from './FurnitureRenderer';
+import {
+  getFurnitureHalfExtents,
+  getRoomPlacementBounds,
+  clampFurniturePosition,
+  getTopdownCameraBounds,
+} from './roomBounds';
 import ConfirmDialog from './ConfirmDialog';
 import Toast from './Toast';
 
@@ -277,9 +283,9 @@ export function useTianjigeState() {
         if (keys.w || keys.s) dz += (keys.w ? -1 : 1) * moveSpeed;
 
         if (dx !== 0 || dz !== 0) {
-          const halfBound = roomSizeRef.current * 0.8;
-          const newX = Math.max(-halfBound, Math.min(halfBound, camera.position.x + dx));
-          const newZ = Math.max(-halfBound, Math.min(halfBound, camera.position.z + dz));
+          const { maxX, maxZ } = getTopdownCameraBounds(roomWidthRef.current, roomDepthRef.current);
+          const newX = Math.max(-maxX, Math.min(maxX, camera.position.x + dx));
+          const newZ = Math.max(-maxZ, Math.min(maxZ, camera.position.z + dz));
           setTopdownPosition(camera, newX, camera.position.y, newZ);
         }
       }
@@ -643,20 +649,41 @@ export function useTianjigeState() {
     d = Math.max(0.1, Math.min(3, d));
     const id = genId();
     const gridSize = 0.5;
-    const halfRoom = roomSizeRef.current / 2 - 0.5;
+    const spec = { type: 'custom' as const, customW: w, customD: d, rotation: 0, scale: 1 };
+    const { maxX, maxZ } = getRoomPlacementBounds(
+      roomWidthRef.current,
+      roomDepthRef.current,
+      getFurnitureHalfExtents(spec),
+    );
 
     let posX = 0, posZ = 0;
     setScenes(prev => {
       const activeScene = prev.find(s => s.id === activeSceneId);
       const existingPositions = activeScene?.furniture.map(f => f.position) || [];
       for (let attempt = 0; attempt < 20; attempt++) {
-        const testX = Math.round((Math.random() * halfRoom * 2 - halfRoom) / gridSize) * gridSize;
-        const testZ = Math.round((Math.random() * halfRoom * 2 - halfRoom) / gridSize) * gridSize;
+        const rawX = Math.round((Math.random() * maxX * 2 - maxX) / gridSize) * gridSize;
+        const rawZ = Math.round((Math.random() * maxZ * 2 - maxZ) / gridSize) * gridSize;
+        const { x: testX, z: testZ } = clampFurniturePosition(
+          rawX,
+          rawZ,
+          roomWidthRef.current,
+          roomDepthRef.current,
+          spec,
+        );
         const overlaps = existingPositions.some(p =>
           Math.abs(p.x - testX) < 1 && Math.abs(p.z - testZ) < 1
         );
         if (!overlaps) { posX = testX; posZ = testZ; break; }
       }
+      const clamped = clampFurniturePosition(
+        posX,
+        posZ,
+        roomWidthRef.current,
+        roomDepthRef.current,
+        spec,
+      );
+      posX = clamped.x;
+      posZ = clamped.z;
       const newFurniture: Furniture = {
         id, type: 'custom', name, color,
         position: { x: posX, z: posZ },
@@ -684,20 +711,41 @@ export function useTianjigeState() {
     const def = FURNITURE_DEFAULTS[type];
     const id = genId();
     const gridSize = 0.5;
-    const halfRoom = roomSizeRef.current / 2 - 0.5;
+    const spec = { type, rotation: 0, scale: 1 };
+    const { maxX, maxZ } = getRoomPlacementBounds(
+      roomWidthRef.current,
+      roomDepthRef.current,
+      getFurnitureHalfExtents(spec),
+    );
 
     let posX = 0, posZ = 0;
     setScenes(prev => {
       const activeScene = prev.find(s => s.id === activeSceneId);
       const existingPositions = activeScene?.furniture.map(f => f.position) || [];
       for (let attempt = 0; attempt < 20; attempt++) {
-        const testX = Math.round((Math.random() * halfRoom * 2 - halfRoom) / gridSize) * gridSize;
-        const testZ = Math.round((Math.random() * halfRoom * 2 - halfRoom) / gridSize) * gridSize;
+        const rawX = Math.round((Math.random() * maxX * 2 - maxX) / gridSize) * gridSize;
+        const rawZ = Math.round((Math.random() * maxZ * 2 - maxZ) / gridSize) * gridSize;
+        const { x: testX, z: testZ } = clampFurniturePosition(
+          rawX,
+          rawZ,
+          roomWidthRef.current,
+          roomDepthRef.current,
+          spec,
+        );
         const overlaps = existingPositions.some(p =>
           Math.abs(p.x - testX) < 1 && Math.abs(p.z - testZ) < 1
         );
         if (!overlaps) { posX = testX; posZ = testZ; break; }
       }
+      const clamped = clampFurniturePosition(
+        posX,
+        posZ,
+        roomWidthRef.current,
+        roomDepthRef.current,
+        spec,
+      );
+      posX = clamped.x;
+      posZ = clamped.z;
       const newFurniture: Furniture = {
         id, type, name: def.name, color: '',
         position: { x: posX, z: posZ },
@@ -752,12 +800,23 @@ export function useTianjigeState() {
   // ── Save furniture editor ───────────────────────────────────────
   const handleSaveFurniture = useCallback(() => {
     if (!editingFurniture) return;
-    const updatedFurniture: Furniture = {
+    const nextSpec = {
       ...editingFurniture,
       name: editForm.name,
       color: editForm.color,
       rotation: editForm.rotation,
       scale: editForm.scale,
+    };
+    const clampedPos = clampFurniturePosition(
+      editingFurniture.position.x,
+      editingFurniture.position.z,
+      roomWidthRef.current,
+      roomDepthRef.current,
+      nextSpec,
+    );
+    const updatedFurniture: Furniture = {
+      ...nextSpec,
+      position: clampedPos,
     };
     setScenes(prev => {
       const updated = prev.map(s => {
@@ -770,6 +829,7 @@ export function useTianjigeState() {
       persistScene(updated);
       return updated;
     });
+    setSelectedFurniture(prev => (prev?.id === updatedFurniture.id ? updatedFurniture : prev));
     setShowFurnitureEditor(false);
     setEditingFurniture(null);
   }, [editingFurniture, editForm, activeSceneId, persistScene]);
@@ -876,7 +936,25 @@ export function useTianjigeState() {
     setScenes(prev => {
       const updated = prev.map(s => {
         if (s.id !== editingSceneId) return s;
-        return { ...s, name: editSceneName.trim(), emoji: editSceneEmoji || '🏠', roomSize: editSceneRoomSize, roomWidth: editSceneRoomWidth, roomDepth: editSceneRoomDepth };
+        const clampedFurniture = s.furniture.map(f => ({
+          ...f,
+          position: clampFurniturePosition(
+            f.position.x,
+            f.position.z,
+            editSceneRoomWidth,
+            editSceneRoomDepth,
+            f,
+          ),
+        }));
+        return {
+          ...s,
+          name: editSceneName.trim(),
+          emoji: editSceneEmoji || '🏠',
+          roomSize: editSceneRoomSize,
+          roomWidth: editSceneRoomWidth,
+          roomDepth: editSceneRoomDepth,
+          furniture: clampedFurniture,
+        };
       });
       const scene = updated.find(s => s.id === editingSceneId);
       if (scene) {
@@ -909,6 +987,8 @@ export function useTianjigeState() {
       isCustom: true,
       sortOrder: scenes.length,
       roomSize: scene.roomSize ?? 5,
+      roomWidth: scene.roomWidth ?? scene.roomSize ?? 5,
+      roomDepth: scene.roomDepth ?? scene.roomSize ?? 5,
       furniture: scene.furniture.map(f => ({
         ...f,
         id: genId(),
@@ -1073,8 +1153,8 @@ export function useTianjigeState() {
       });
 
       if (next === 'topdown') {
-        const height = roomSizeRef.current * 2.5;
-        setTopdownPosition(camera, 0, height, 0.01);
+        const { defaultHeight } = getTopdownCameraBounds(roomWidthRef.current, roomDepthRef.current);
+        setTopdownPosition(camera, 0, defaultHeight, 0.01);
         controls.enabled = false;
       } else {
         sceneRotationRef.current = 0;
@@ -1092,24 +1172,7 @@ export function useTianjigeState() {
     });
   }, []);
 
-  // ── Photo paste handler ─────────────────────────────────────────
-  const handlePhotoPaste = useCallback(async (e: React.ClipboardEvent) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          const { blob: _blob, ...photoData } = await generateThumbnail(file);
-          setItemForm(f => ({
-            ...f, photos: [...f.photos, { id: genId(), ...photoData }]
-          }));
-        }
-      }
-    }
-  }, []);
-
+  // ── Photo upload / remove handlers ──────────────────────────────
   const handlePhotoUpload = useCallback(async (file: File) => {
     const { blob: _blob, ...photoData } = await generateThumbnail(file);
     setItemForm(f => ({ ...f, photos: [...f.photos, { id: genId(), ...photoData }] }));
@@ -1222,11 +1285,14 @@ export function useTianjigeState() {
 
         const newX = Math.round((intersectPoint.x + dragOffset.current.x) * 2) / 2;
         const newZ = Math.round((intersectPoint.z + dragOffset.current.z) * 2) / 2;
-        const clampBound = roomSizeRef.current / 2 - 0.5;
-        const clampedX = Math.max(-clampBound, Math.min(clampBound, newX));
-        const clampedZ = Math.max(-clampBound, Math.min(clampBound, newZ));
-
         const furniture = draggingFurniture.current;
+        const { x: clampedX, z: clampedZ } = clampFurniturePosition(
+          newX,
+          newZ,
+          roomWidthRef.current,
+          roomDepthRef.current,
+          furniture,
+        );
         const mesh = furnitureMeshesRef.current.find(
           obj => obj.userData?.furnitureId === furniture.id,
         );
@@ -1245,11 +1311,10 @@ export function useTianjigeState() {
       if (camera) {
         const dx = e.clientX - previousPointerPos.current.x;
         const dy = e.clientY - previousPointerPos.current.y;
-        // Use stable scale based on room size, not camera height
-        const scale = roomSizeRef.current * 0.004;
-        const halfBound = roomSizeRef.current * 0.8;
-        const newX = Math.max(-halfBound, Math.min(halfBound, camera.position.x - dx * scale));
-        const newZ = Math.max(-halfBound, Math.min(halfBound, camera.position.z - dy * scale));
+        // X/Z 轴按房间宽/深独立约束平移范围
+        const { maxX, maxZ, panScale } = getTopdownCameraBounds(roomWidthRef.current, roomDepthRef.current);
+        const newX = Math.max(-maxX, Math.min(maxX, camera.position.x - dx * panScale));
+        const newZ = Math.max(-maxZ, Math.min(maxZ, camera.position.z - dy * panScale));
         setTopdownPosition(camera, newX, camera.position.y, newZ);
       }
       previousPointerPos.current = { x: e.clientX, y: e.clientY };
@@ -1335,8 +1400,10 @@ export function useTianjigeState() {
       e.preventDefault();
       const camera = cameraRef.current;
       if (!camera) return;
-      const minH = roomSizeRef.current * 0.8;
-      const maxH = roomSizeRef.current * 5;
+      const { minHeight: minH, maxHeight: maxH } = getTopdownCameraBounds(
+        roomWidthRef.current,
+        roomDepthRef.current,
+      );
       const newY = Math.max(minH, Math.min(maxH, camera.position.y * (1 + e.deltaY * 0.001)));
       setTopdownPosition(camera, camera.position.x, newY, camera.position.z);
     };
@@ -1376,8 +1443,10 @@ export function useTianjigeState() {
       if (!camera) return;
       const dist = getTouchDist(e.touches);
       const ratio = pinchStartDist.current > 0 ? pinchStartDist.current / dist : 1;
-      const minH = roomSizeRef.current * 0.8;
-      const maxH = roomSizeRef.current * 5;
+      const { minHeight: minH, maxHeight: maxH } = getTopdownCameraBounds(
+        roomWidthRef.current,
+        roomDepthRef.current,
+      );
       const newY = Math.max(minH, Math.min(maxH, pinchStartHeight.current * ratio));
       setTopdownPosition(camera, camera.position.x, newY, camera.position.z);
     };
@@ -1405,12 +1474,22 @@ export function useTianjigeState() {
   const rotateMovingFurniture = useCallback((direction: 1 | -1, angleDeg = 90) => {
     const furniture = movingFurnitureRef.current;
     if (!furniture) return;
-    furniture.rotation = (furniture.rotation + direction * angleDeg + 360) % 360;
+    const nextRotation = (furniture.rotation + direction * angleDeg + 360) % 360;
+    const nextPos = clampFurniturePosition(
+      furniture.position.x,
+      furniture.position.z,
+      roomWidthRef.current,
+      roomDepthRef.current,
+      { ...furniture, rotation: nextRotation },
+    );
+    furniture.rotation = nextRotation;
+    furniture.position = nextPos;
     const mesh = furnitureMeshesRef.current.find(
       obj => obj.userData?.furnitureId === furniture.id,
     );
     if (mesh) {
-      mesh.rotation.y = (furniture.rotation * Math.PI) / 180;
+      mesh.rotation.y = (nextRotation * Math.PI) / 180;
+      mesh.position.set(nextPos.x, 0, nextPos.z);
     }
     setScenes(prev => {
       const updated = prev.map(s => {
@@ -1418,7 +1497,7 @@ export function useTianjigeState() {
         return {
           ...s,
           furniture: s.furniture.map(f =>
-            f.id === furniture.id ? { ...f, rotation: furniture.rotation } : f,
+            f.id === furniture.id ? { ...f, rotation: nextRotation, position: nextPos } : f,
           ),
         };
       });
@@ -1435,12 +1514,21 @@ export function useTianjigeState() {
   const resetMovingFurnitureRotation = useCallback(() => {
     const furniture = movingFurnitureRef.current;
     if (!furniture) return;
+    const nextPos = clampFurniturePosition(
+      furniture.position.x,
+      furniture.position.z,
+      roomWidthRef.current,
+      roomDepthRef.current,
+      { ...furniture, rotation: 0 },
+    );
     furniture.rotation = 0;
+    furniture.position = nextPos;
     const mesh = furnitureMeshesRef.current.find(
       obj => obj.userData?.furnitureId === furniture.id,
     );
     if (mesh) {
       mesh.rotation.y = 0;
+      mesh.position.set(nextPos.x, 0, nextPos.z);
     }
     setScenes(prev => {
       const updated = prev.map(s => {
@@ -1448,7 +1536,7 @@ export function useTianjigeState() {
         return {
           ...s,
           furniture: s.furniture.map(f =>
-            f.id === furniture.id ? { ...f, rotation: 0 } : f,
+            f.id === furniture.id ? { ...f, rotation: 0, position: nextPos } : f,
           ),
         };
       });
@@ -1555,7 +1643,6 @@ export function useTianjigeState() {
     startMoveMode,
     stopMoveMode,
     toggleCameraMode,
-    handlePhotoPaste,
     handlePhotoUpload,
     removePhoto,
     handleDeleteFurniture,

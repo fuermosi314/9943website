@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { tools, categories } from '@/lib/tools';
 import { faq } from '@/lib/faq';
 import { siteFeatures } from '@/lib/site-features';
+import { getClientIp } from '@/lib/upstash';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -196,21 +197,6 @@ async function consumeSharedDaily(): Promise<boolean> {
   return out !== null;
 }
 
-/** 取调用方 IP。优先平台注入的 `x-real-ip`（客户端无法伪造）；
- *  回退到 `x-forwarded-for` 的**最后一段** —— 标准代理链里最左段正是客户端自己
- *  能注入的那一段，取最左等于把限流 key 交给攻击者。 */
-function clientIp(request: NextRequest): string {
-  const real = request.headers.get('x-real-ip')?.trim();
-  if (real) return real;
-
-  const xff = request.headers.get('x-forwarded-for');
-  if (xff) {
-    const hops = xff.split(',').map(s => s.trim()).filter(Boolean);
-    if (hops.length > 0) return hops[hops.length - 1];
-  }
-  return 'unknown';
-}
-
 // ── 入参校验 ────────────────────────────────────────────────────
 const MAX_MESSAGES = 20; // 最多带上最近 20 条（约 10 轮）
 const MAX_USER_LEN = 1000; // 访客单条提问上限
@@ -346,7 +332,7 @@ function toClientStream(
 }
 
 export async function POST(request: NextRequest) {
-  const ip = clientIp(request);
+  const ip = getClientIp(request);
   // 优先用跨实例共享的 Redis 计数；它不可用时 checkSharedRateLimit 返回 null，
   // 自动退回本实例的内存限流（弱，但不是零）
   const verdict = (await checkSharedRateLimit(ip)) ?? checkRateLimit(ip);

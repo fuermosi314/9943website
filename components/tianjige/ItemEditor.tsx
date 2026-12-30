@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { Item, PhotoRef } from '@/lib/tianjige-db';
 import CategorySelector from '@/components/CategorySelector';
 import DatePicker from '@/components/DatePicker';
@@ -24,27 +25,77 @@ interface ItemEditorProps {
   onSave: () => void;
   onDelete: () => void;
   setItemForm: (fn: (prev: ItemForm) => ItemForm) => void;
-  onPaste: (e: React.ClipboardEvent) => void;
   onPhotoUpload: (file: File) => void;
   onRemovePhoto: (photoId: string) => void;
 }
 
 export default function ItemEditor({
   show, editingItem, itemForm, onClose, onSave, onDelete,
-  setItemForm, onPaste, onPhotoUpload, onRemovePhoto,
+  setItemForm, onPhotoUpload, onRemovePhoto,
 }: ItemEditorProps) {
-  // 粘贴由父级的 onPaste 处理，这里只取拖拽；enabled: false 避免重复接管粘贴
+  // 拖拽复用 useFileUpload；粘贴改由下方弹窗激活态的 window 级监听处理（enabled: false 防止重复触发）
   const { isDragging, dropProps } = useFileUpload({
     enabled: false,
     onFiles: (files) => onPhotoUpload(files[0]),
     accept: 'image/*',
   });
 
+  const onPhotoUploadRef = useRef(onPhotoUpload);
+  onPhotoUploadRef.current = onPhotoUpload;
+
+  // 弹窗打开即监听 window 级 paste，无需先点击聚焦弹窗内部即可 Ctrl+V 粘贴图片；
+  // 若焦点在文本输入区域且剪贴板不含图片（或含纯文本），严格放行原生文本粘贴。
+  useEffect(() => {
+    if (!show) return;
+
+    const handleWindowPaste = (e: ClipboardEvent) => {
+      const dt = e.clipboardData;
+      if (!dt) return;
+
+      const imageFiles: File[] = [];
+      if (dt.items && dt.items.length > 0) {
+        for (let i = 0; i < dt.items.length; i++) {
+          const item = dt.items[i];
+          if (item.kind === 'file' && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) imageFiles.push(file);
+          }
+        }
+      } else if (dt.files && dt.files.length > 0) {
+        for (let i = 0; i < dt.files.length; i++) {
+          const file = dt.files[i];
+          if (file.type.startsWith('image/')) imageFiles.push(file);
+        }
+      }
+
+      if (imageFiles.length === 0) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditableTarget = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable),
+      );
+      // 焦点在文本输入框且剪贴板同时含纯文本（如富文本复制）时，放行原生文本粘贴
+      if (isEditableTarget && dt.getData('text/plain').length > 0) {
+        return;
+      }
+
+      e.preventDefault();
+      for (const file of imageFiles) {
+        onPhotoUploadRef.current(file);
+      }
+    };
+
+    window.addEventListener('paste', handleWindowPaste);
+    return () => window.removeEventListener('paste', handleWindowPaste);
+  }, [show]);
+
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
-      onPaste={onPaste}>
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm">
       <div className="bg-[#1a1a2e] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md mx-0 sm:mx-4 border border-white/10 shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}>
         <div className="p-5 border-b border-white/10 flex items-center justify-between">

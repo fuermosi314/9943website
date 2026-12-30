@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getClientIp, checkRateLimitWithFallback } from '@/lib/upstash';
 
 interface GenerateRequest {
   topic: string;
@@ -86,24 +87,12 @@ function buildPrompt(topic: string, platform: string, contentType: string): stri
 请生成10个hook，风格依次为：${STYLE_TYPES.join('、')}`;
 }
 
-// 简易 IP 速率限制（每 IP 每分钟最多 5 次）
-const rateLimit = new Map<string, { count: number; resetTime: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const record = rateLimit.get(ip);
-  if (!record || now > record.resetTime) {
-    rateLimit.set(ip, { count: 1, resetTime: now + 60_000 });
-    return true;
-  }
-  if (record.count >= 5) return false;
-  record.count++;
-  return true;
-}
+// 每 IP 每分钟最多 5 次（Upstash 跨实例共享限流 + fail-open 内存降级）
+const RATE_LIMIT_PER_MIN = 5;
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown';
-  if (!checkRateLimit(ip)) {
+  const ip = getClientIp(request);
+  if (!(await checkRateLimitWithFallback(`generate:${ip}`, RATE_LIMIT_PER_MIN))) {
     return NextResponse.json({ error: '请求过于频繁，请稍后再试' }, { status: 429 });
   }
 

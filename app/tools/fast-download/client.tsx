@@ -4,7 +4,14 @@ import { useToolHistory } from '@/lib/useToolHistory';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import BackButton from '@/components/BackButton';
 import FullscreenButton from '@/components/FullscreenButton';
-import { saveDownloadState, getDownloadState, deleteDownloadState } from '@/lib/download-db';
+import {
+  saveDownloadState,
+  getDownloadState,
+  deleteDownloadState,
+  normalizeDownloadUrl,
+  isResumeStateCompatible,
+  type DownloadState,
+} from '@/lib/download-db';
 
 interface ProbeResult {
   fileName: string;
@@ -29,7 +36,13 @@ const DEFAULT_THREADS = 8;
 let GITHUB_MIRRORS: { name: string; prefix: string }[] = [
   { name: 'gh-proxy', prefix: 'https://gh-proxy.com/' },
   { name: 'ghfast', prefix: 'https://ghfast.top/' },
+  { name: 'ur1', prefix: 'https://github.ur1.fun/' },
+  { name: 'llkk', prefix: 'https://gh.llkk.cc/' },
 ];
+
+function getMirrorPrefixes(): string[] {
+  return GITHUB_MIRRORS.map((m) => m.prefix);
+}
 
 // 从 API 获取最新镜像列表
 async function fetchMirrors() {
@@ -125,14 +138,7 @@ export default function FastDownloadPage() {
   // 最终使用的下载 URL（可能是镜像）
   const [bestUrl, setBestUrl] = useState('');
   const [mirrorTesting, setMirrorTesting] = useState(false);
-  const [resumeState, setResumeState] = useState<{
-    url: string;
-    fileName: string;
-    fileSize: number;
-    threadCount: number;
-    completedChunks: boolean[];
-    chunkBuffers: ArrayBuffer[];
-  } | null>(null);
+  const [resumeState, setResumeState] = useState<DownloadState | null>(null);
 
   // 下载方式
   const [aria2Release, setAria2Release] = useState<{
@@ -212,9 +218,10 @@ export default function FastDownloadPage() {
 
   // 自动测速：测试不同线程数的下载速度，选最快的
   // direct=true 时浏览器直连（CORS），false 时走服务器代理
-  const runSpeedTest = useCallback(async (downloadUrl: string, fileSize: number, direct: boolean) => {
+  const runSpeedTest = useCallback(async (downloadUrl: string, fileSize: number, direct: boolean, hasResume = false) => {
     if (fileSize < 1024 * 1024) {
       setAutoThreadCount(4);
+      if (!hasResume) setThreadCount(4);
       return;
     }
 
@@ -284,21 +291,34 @@ export default function FastDownloadPage() {
     }
   }, []);
 
-  // 检查是否有未完成的下载（断点续传）
-  const checkResume = useCallback(async (downloadUrl: string) => {
+  // 检查是否有未完成的下载（断点续传，按规范化原始 URL 命中并校验文件大小/分片元数据）
+  const checkResume = useCallback(async (downloadUrl: string, expectedFileSize: number): Promise<DownloadState | null> => {
     try {
-      const state = await getDownloadState(downloadUrl);
-      if (state && state.completedChunks.some(c => c) && !state.completedChunks.every(c => c)) {
-        setResumeState({
-          url: state.url,
-          fileName: state.fileName,
-          fileSize: state.fileSize,
-          threadCount: state.threadCount,
-          completedChunks: state.completedChunks,
-          chunkBuffers: state.chunkBuffers,
-        });
+      const prefixes = getMirrorPrefixes();
+      const canonicalUrl = normalizeDownloadUrl(downloadUrl, prefixes);
+      const state = await getDownloadState(canonicalUrl, prefixes);
+      if (!state) return null;
+
+      // 文件大小或分片元数据不一致时安全重置，避免跨版本/损坏续传
+      if (!isResumeStateCompatible(state, expectedFileSize)) {
+        deleteDownloadState(canonicalUrl, prefixes).catch(() => {});
+        setResumeState(null);
+        return null;
       }
-    } catch { /* ignore */ }
+
+      const hasProgress =
+        state.completedChunks.some(Boolean) ||
+        state.chunkBuffers.some((buf) => Boolean(buf && buf.byteLength > 0));
+      const allDone = state.completedChunks.every(Boolean);
+
+      if (hasProgress && !allDone) {
+        setResumeState(state);
+        return state;
+      } else if (allDone) {
+        deleteDownloadState(canonicalUrl, prefixes).catch(() => {});
+      }
+      return null;
+    } catch { return null; }
   }, []);
 
   // GitHub 镜像测速：测试原链接和镜像，选最快的
@@ -391,17 +411,22 @@ export default function FastDownloadPage() {
       if (data.error) {
         setError(data.error);
       } else {
+        const trimmedUrl = url.trim();
+        const canonicalUrl = normalizeDownloadUrl(trimmedUrl, getMirrorPrefixes());
         setProbeResult(data);
         setResumeState(null);
         setSpeedTestResult(null);
         setAutoThreadCount(null);
         setBestUrl('');
-        checkResume(url.trim());
+        const existingResume = await checkResume(canonicalUrl, data.fileSize);
+        if (existingResume) {
+          setAutoThreadCount(existingResume.threadCount);
+          setThreadCount(existingResume.threadCount);
+        }
 
-        // GitHub releases 链接：自动测速镜像
-        const trimmedUrl = url.trim();
-        if (isGitHubReleasesUrl(trimmedUrl)) {
-          testGitHubMirrors(trimmedUrl);
+        // GitHub releases 链接：基于规范化原始链接自动测速镜像
+        if (isGitHubReleasesUrl(canonicalUrl)) {
+          testGitHubMirrors(canonicalUrl);
         } else {
           setBestUrl(trimmedUrl);
         }
@@ -413,11 +438,11 @@ export default function FastDownloadPage() {
         } else if (data.supportsCors && data.supportsRange) {
           setAutoChannel('cors');
           setMethod('browser');
-          runSpeedTest(url.trim(), data.fileSize, true); // true = CORS 直连测速
+          if (!existingResume) runSpeedTest(url.trim(), data.fileSize, true, false); // true = CORS 直连测速
         } else if (data.supportsRange) {
           setAutoChannel('proxy');
           setMethod('browser');
-          runSpeedTest(url.trim(), data.fileSize, false); // false = 代理测速
+          if (!existingResume) runSpeedTest(url.trim(), data.fileSize, false, false); // false = 代理测速
         } else {
           setAutoChannel('proxy');
           setMethod('browser');
@@ -748,13 +773,17 @@ export default function FastDownloadPage() {
   }, [idmRelease]);
 
   // aria2 下载，失败时自动切换镜像
-  const aria2DownloadWithMirrorRetry = useCallback(async (originalUrl: string, fileName: string) => {
-    // 获取所有候选 URL
-    const candidates = [originalUrl];
-    if (isGitHubReleasesUrl(originalUrl)) {
-      const mirrors = getMirrorUrls(originalUrl);
-      candidates.push(...mirrors.map(m => m.url));
+  const aria2DownloadWithMirrorRetry = useCallback(async (originalUrl: string, fileName: string, preferredUrl?: string) => {
+    const canonicalUrl = normalizeDownloadUrl(originalUrl, getMirrorPrefixes());
+    // 获取所有候选 URL（去重并优先使用测速选出的镜像）
+    const candidateSet = new Set<string>();
+    if (preferredUrl) candidateSet.add(preferredUrl);
+    candidateSet.add(canonicalUrl);
+    if (isGitHubReleasesUrl(canonicalUrl)) {
+      const mirrors = getMirrorUrls(canonicalUrl);
+      for (const m of mirrors) candidateSet.add(m.url);
     }
+    const candidates = Array.from(candidateSet);
 
     let lastError = '';
 
@@ -832,14 +861,16 @@ export default function FastDownloadPage() {
 
   const handleDownload = useCallback(async () => {
     if (!probeResult) return;
-    let downloadUrl = bestUrl || url.trim();
+    const mirrorPrefixes = getMirrorPrefixes();
+    const canonicalUrl = normalizeDownloadUrl(url.trim(), mirrorPrefixes);
+    const downloadUrl = bestUrl || canonicalUrl;
     setError('');
     setSuccess('');
 
     if (method === 'aria2') {
       // aria2 RPC 下载（GitHub 链接自动使用镜像并支持失败重试）
       try {
-        await aria2DownloadWithMirrorRetry(downloadUrl, probeResult.fileName);
+        await aria2DownloadWithMirrorRetry(canonicalUrl, probeResult.fileName, downloadUrl);
       } catch (err) {
         setError(`aria2 下载失败: ${(err as Error).message}。请确认 aria2 已启动且 RPC 端口正确。`);
       }
@@ -860,13 +891,22 @@ export default function FastDownloadPage() {
       return;
     }
 
-    const threads = threadCount;
+    const fileSize = probeResult.fileSize;
+    // 续传前再次校验 fileSize 与分片元数据一致；不一致则安全重置防损坏
+    const validResume =
+      resumeState && isResumeStateCompatible(resumeState, fileSize) ? resumeState : null;
+    if (resumeState && !validResume) {
+      deleteDownloadState(canonicalUrl, mirrorPrefixes).catch(() => {});
+    }
+
+    // 合法续传时沿用已保存的分片线程数，确保镜像切换后分片边界完全一致
+    const threads = validResume ? validResume.threadCount : threadCount;
+    const startedAt = validResume?.startedAt ?? Date.now();
     setDownloading(true);
     setError('');
     setTotalLoaded(0);
-    setTotalSize(probeResult.fileSize);
+    setTotalSize(fileSize);
 
-    const fileSize = probeResult.fileSize;
     const chunkSize = Math.ceil(fileSize / threads);
 
     // 初始化分片状态
@@ -880,15 +920,16 @@ export default function FastDownloadPage() {
       if (start >= fileSize) break;
       const chunkTotal = end - start + 1;
 
-      if (resumeState && resumeState.completedChunks[i]) {
+      if (validResume && validResume.completedChunks[i]) {
         initChunks.push({ id: i, loaded: chunkTotal, total: chunkTotal, done: true });
-        buffers[i] = resumeState.chunkBuffers[i] || null;
+        buffers[i] = validResume.chunkBuffers[i] || null;
         if (buffers[i]) initialLoaded += buffers[i]!.byteLength;
       } else {
-        const partialLoaded = resumeState?.chunkBuffers[i]?.byteLength || 0;
+        const partialBuf = validResume?.chunkBuffers[i] ?? null;
+        const partialLoaded = partialBuf?.byteLength || 0;
         initChunks.push({ id: i, loaded: partialLoaded, total: chunkTotal, done: false });
-        if (resumeState?.chunkBuffers[i]) {
-          buffers[i] = resumeState.chunkBuffers[i];
+        if (partialBuf) {
+          buffers[i] = partialBuf;
           initialLoaded += partialLoaded;
         }
       }
@@ -898,17 +939,23 @@ export default function FastDownloadPage() {
     setResumeState(null);
 
     const saveState = () => {
-      saveDownloadState({
-        url: downloadUrl,
-        fileName: probeResult.fileName,
-        fileSize,
-        contentType: probeResult.contentType,
-        threadCount: threads,
-        chunkBuffers: buffers.filter((b): b is ArrayBuffer => b !== null),
-        completedChunks: initChunks.map(c => c.done),
-        startedAt: Date.now(),
-        updatedAt: Date.now(),
-      }).catch(() => {});
+      saveDownloadState(
+        {
+          url: canonicalUrl,
+          activeUrl: downloadUrl,
+          fileName: probeResult.fileName,
+          fileSize,
+          contentType: probeResult.contentType,
+          threadCount: threads,
+          chunkSize,
+          chunkCount: initChunks.length,
+          chunkBuffers: buffers.slice(0, initChunks.length),
+          completedChunks: initChunks.map(c => c.done),
+          startedAt,
+          updatedAt: Date.now(),
+        },
+        mirrorPrefixes,
+      ).catch(() => {});
     };
 
     const abortController = new AbortController();
@@ -1015,7 +1062,7 @@ export default function FastDownloadPage() {
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
 
-      deleteDownloadState(downloadUrl).catch(() => {});
+      deleteDownloadState(canonicalUrl, mirrorPrefixes).catch(() => {});
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
         saveState();
@@ -1599,7 +1646,11 @@ WshShell.Run "cmd /c aria2c --enable-rpc --rpc-listen-port=${aria2Port} --rpc-al
               <div className="mb-3 bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3 flex items-center gap-2">
                 <span className="text-yellow-400 text-xs">检测到未完成的下载，点击继续</span>
                 <button
-                  onClick={() => { deleteDownloadState(url.trim()).catch(() => {}); setResumeState(null); }}
+                  onClick={() => {
+                    const prefixes = getMirrorPrefixes();
+                    deleteDownloadState(normalizeDownloadUrl(url.trim(), prefixes), prefixes).catch(() => {});
+                    setResumeState(null);
+                  }}
                   className="ml-auto text-[10px] text-white/30 hover:text-red-400 transition-colors"
                 >
                   清除缓存
