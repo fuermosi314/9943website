@@ -4,44 +4,27 @@ import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
-  Leaf,
   MousePointer2,
   Palette,
   RotateCcw,
   X,
 } from 'lucide-react';
-import { HOME_SKIN_META, type HomeSkin, type HomeTheme } from './HomeAtmosphere';
-import { DEFAULT_CURSOR_COLOR } from './HomeCursorAndRipple';
+import {
+  CURSOR_COLOR_PRESETS,
+  DEFAULT_CURSOR_COLOR,
+  DEFAULT_SITE_PREFS,
+  SITE_PREFS_STORAGE_KEY,
+  SITE_SKIN_META,
+  type SitePreferences,
+  type SiteSkin,
+} from '@/lib/site-prefs';
 
-export interface HomePreferences {
-  skin: HomeSkin;
-  theme: HomeTheme;
-  customCursorEnabled: boolean;
-  cursorColor: string;
-  forceCssDowngrade: boolean;
-}
-
-export const HOME_PREFS_STORAGE_KEY = '9943-home-prefs';
-
-export const DEFAULT_HOME_PREFS: HomePreferences = {
-  skin: 'sky-blue',
-  theme: 'light',
-  customCursorEnabled: true,
-  cursorColor: DEFAULT_CURSOR_COLOR,
-  forceCssDowngrade: false,
-};
-
-export const CURSOR_COLOR_PRESETS: ReadonlyArray<{
-  name: string;
-  hex: string;
-}> = [
-  { name: '薄荷浅绿', hex: '#5BD49B' },
-  { name: '晴空冰蓝', hex: '#38BDF8' },
-  { name: '樱雾粉', hex: '#F472B6' },
-  { name: '柔杏金', hex: '#F59E0B' },
-  { name: '星月紫', hex: '#A78BFA' },
-  { name: '极简素白', hex: '#F8FAFC' },
-];
+export type HomePreferences = SitePreferences;
+export const HOME_PREFS_STORAGE_KEY = SITE_PREFS_STORAGE_KEY;
+export const DEFAULT_HOME_PREFS = DEFAULT_SITE_PREFS;
+export { CURSOR_COLOR_PRESETS };
+const HOME_SKIN_META = SITE_SKIN_META;
+type HomeSkin = SiteSkin;
 
 interface HomeSettingsPanelProps {
   open: boolean;
@@ -264,7 +247,7 @@ export default function HomeSettingsPanel({
                       className="text-xs font-semibold"
                       style={{ color: 'var(--home-text-primary)' }}
                     >
-                      自定义矢量指针
+                      自定义指针
                     </div>
                     <div
                       className="text-[11px]"
@@ -335,38 +318,6 @@ export default function HomeSettingsPanel({
                   );
                 })}
               </div>
-            </div>
-
-            <hr style={{ borderColor: 'var(--home-divider)' }} />
-
-            {/* 4. Power-Save / Clean Static Background Mode */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div
-                  className="text-xs font-semibold flex items-center gap-1.5"
-                  style={{ color: 'var(--home-text-primary)' }}
-                >
-                  <Leaf
-                    className="w-3.5 h-3.5"
-                    style={{ color: 'var(--home-accent-ink)' }}
-                  />
-                  省电 / 简洁背景模式
-                </div>
-                <div
-                  className="text-[11px]"
-                  style={{ color: 'var(--home-text-secondary)' }}
-                >
-                  关闭动态极光，切换纯静态雾面背景
-                </div>
-              </div>
-              <SettingToggle
-                checked={prefs.forceCssDowngrade}
-                label="切换省电简洁背景模式"
-                testId="home-toggle-power-save"
-                onChange={(next) =>
-                  onUpdatePrefs({ forceCssDowngrade: next })
-                }
-              />
             </div>
           </div>
         </motion.section>

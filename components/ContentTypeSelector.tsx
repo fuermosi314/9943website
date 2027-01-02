@@ -10,18 +10,19 @@ interface Props {
 export default function ContentTypeSelector({ value, onChange }: Props) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-300 mb-2">
+      <label className="block text-sm font-medium text-[var(--home-text-secondary)] mb-2">
         内容类型
       </label>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         {CONTENT_TYPES.map((t) => (
           <button
+            type="button"
             key={t.value}
             onClick={() => onChange(t.value)}
-            className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl border transition-all ${
+            className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl border transition-all cursor-pointer ${
               value === t.value
-                ? 'bg-blue-500/20 border-blue-500 text-white shadow-lg shadow-blue-500/10'
-                : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-200'
+                ? 'bg-[var(--home-tag-bg)] border-[var(--home-accent)] text-[var(--home-accent-ink)] shadow-sm'
+                : 'bg-[var(--home-chip-muted-bg)] border-[var(--home-border-subtle)] text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] hover:border-[var(--home-border-strong)]'
             }`}
           >
             <span className="text-2xl">{t.icon}</span>

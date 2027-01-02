@@ -1,9 +1,10 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { Check, RotateCw, Upload } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 
 export default function ImageRotate() {
@@ -115,128 +116,216 @@ export default function ImageRotate() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="image" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">图片旋转/翻转</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
+    <ToolShell
+      title="图片旋转/翻转"
+      toolId="image-rotate"
+      category="image"
+      maxWidth="4xl"
+      icon={
+        <RotateCw
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {/* Upload Area */}
+        <div
+          className="glass-card p-6 sm:p-8 cursor-pointer transition-all duration-200"
+          style={
+            isDragging
+              ? {
+                  borderColor: 'var(--home-accent)',
+                  backgroundColor: 'var(--home-tag-bg)',
+                }
+              : undefined
+          }
+          onClick={() => fileInputRef.current?.click()}
+          {...dropProps}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          {/* Upload Area */}
-          <div
-            className={`glass-card p-8 cursor-pointer transition-all duration-300 ${
-              isDragging ? 'border-[#fb6400] bg-[#fb6400]/10' : 'hover:border-white/20'
-            }`}
-            onClick={() => fileInputRef.current?.click()}
-            {...dropProps}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {preview ? (
-              <div className="p-4">
-                <canvas
-                  ref={canvasRef}
-                  className="max-h-64 mx-auto rounded-xl shadow-2xl"
-                  style={{ display: rotation !== 0 || flipH || flipV ? 'block' : 'none' }}
+          {preview ? (
+            <div className="p-2 sm:p-4">
+              <canvas
+                ref={canvasRef}
+                className="max-h-64 mx-auto rounded-xl shadow-lg"
+                style={{
+                  display: rotation !== 0 || flipH || flipV ? 'block' : 'none',
+                }}
+              />
+              {rotation === 0 && !flipH && !flipV && (
+                <img
+                  src={preview}
+                  alt="预览"
+                  className="max-h-64 mx-auto rounded-xl shadow-lg"
                 />
-                {rotation === 0 && !flipH && !flipV && (
-                  <img
-                    src={preview}
-                    alt="预览"
-                    className="max-h-64 mx-auto rounded-xl shadow-2xl"
-                  />
-                )}
-                <p className="text-center text-sm text-white/50 mt-2">
-                  {imageSize.width} x {imageSize.height} 像素
-                </p>
+              )}
+              <p
+                className="text-center text-sm font-mono mt-2.5"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                {imageSize.width} × {imageSize.height} 像素
+              </p>
+            </div>
+          ) : (
+            <div className="py-10 sm:py-12 text-center">
+              <div
+                className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+                style={{
+                  background: 'var(--home-icon-bg)',
+                  border: '1px solid var(--home-icon-border)',
+                  color: 'var(--home-accent-ink)',
+                }}
+              >
+                <Upload className="w-7 h-7" strokeWidth={1.8} />
               </div>
-            ) : (
-              <div className="py-12 text-center">
-                <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                  <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <p className="text-white/70 font-medium mb-1">点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴</p>
-                <p className="text-sm text-white/40">支持各种常见图片格式，输出为 PNG</p>
-              </div>
-            )}
+              <p
+                className="font-semibold mb-1.5"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴
+              </p>
+              <p
+                className="text-sm"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                支持各种常见图片格式，输出为 PNG
+              </p>
+            </div>
+          )}
+        </div>
+
+        {error && (
+          <div className="mt-4">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
           </div>
+        )}
 
-          {error && <p className="text-center text-sm text-red-400 mt-3">{error}</p>}
-
-          {/* Controls */}
-          {file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              {/* Rotation Buttons */}
-              <div className="mb-6">
-                <span className="text-sm font-medium text-white/70 block mb-3">旋转</span>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    onClick={() => setRotation((r) => (r - 90 + 360) % 360)}
-                    className="flex-1 min-w-[100px] py-2.5 px-4 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/80 text-sm font-medium"
-                  >
-                    ↺ 左旋90°
-                  </button>
-                  <button
-                    onClick={() => setRotation((r) => (r + 90) % 360)}
-                    className="flex-1 min-w-[100px] py-2.5 px-4 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/80 text-sm font-medium"
-                  >
-                    ↻ 右旋90°
-                  </button>
-                  <button
-                    onClick={() => setRotation((r) => (r + 180) % 360)}
-                    className="flex-1 min-w-[100px] py-2.5 px-4 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/80 text-sm font-medium"
-                  >
-                    ↻ 180°
-                  </button>
-                </div>
+        {/* Controls */}
+        {file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            {/* Rotation Buttons */}
+            <div className="mb-6">
+              <span
+                className="text-sm font-semibold block mb-3"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                旋转
+              </span>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRotation((r) => (r - 90 + 360) % 360)}
+                  className="flex-1 min-w-[100px] py-2.5 px-4 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  ↺ 左旋 90°
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRotation((r) => (r + 90) % 360)}
+                  className="flex-1 min-w-[100px] py-2.5 px-4 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  ↻ 右旋 90°
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRotation((r) => (r + 180) % 360)}
+                  className="flex-1 min-w-[100px] py-2.5 px-4 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  ↻ 180°
+                </button>
               </div>
+            </div>
 
-              {/* Flip Buttons */}
-              <div className="mb-6">
-                <span className="text-sm font-medium text-white/70 block mb-3">翻转</span>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setFlipH((v) => !v)}
-                    className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all ${
-                      flipH
-                        ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/30'
-                        : 'border border-white/20 hover:bg-white/10 text-white/80'
-                    }`}
-                  >
-                    ⇔ 水平翻转
-                  </button>
-                  <button
-                    onClick={() => setFlipV((v) => !v)}
-                    className={`flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all ${
-                      flipV
-                        ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/30'
-                        : 'border border-white/20 hover:bg-white/10 text-white/80'
-                    }`}
-                  >
-                    ⇕ 垂直翻转
-                  </button>
-                </div>
+            {/* Flip Buttons */}
+            <div className="mb-6">
+              <span
+                className="text-sm font-semibold block mb-3"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                翻转
+              </span>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFlipH((v) => !v)}
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                  style={
+                    flipH
+                      ? {
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                        }
+                      : {
+                          backgroundColor: 'var(--home-input-bg)',
+                          border: '1px solid var(--home-border-subtle)',
+                          color: 'var(--home-text-primary)',
+                        }
+                  }
+                >
+                  ⇔ 水平翻转
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFlipV((v) => !v)}
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                  style={
+                    flipV
+                      ? {
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                        }
+                      : {
+                          backgroundColor: 'var(--home-input-bg)',
+                          border: '1px solid var(--home-border-subtle)',
+                          color: 'var(--home-text-primary)',
+                        }
+                  }
+                >
+                  ⇕ 垂直翻转
+                </button>
               </div>
+            </div>
 
-              {/* Custom Angle */}
-              <div className="mb-6">
-                <span className="text-sm font-medium text-white/70 block mb-3">自定义角度</span>
-                <div className="flex gap-3">
+            {/* Custom Angle */}
+            <div className="mb-6">
+              <span
+                className="text-sm font-semibold block mb-3"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                自定义角度
+              </span>
+              <div className="flex gap-3">
+                <div
+                  className="site-focus-shell flex-1 rounded-xl px-3.5 py-2"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <input
                     type="number"
                     value={customAngle}
@@ -244,73 +333,125 @@ export default function ImageRotate() {
                     placeholder="0-360"
                     min="0"
                     max="360"
-                    className="flex-1 bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:border-[#fb6400] focus:outline-none transition-colors"
+                    className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                    style={{ color: 'var(--home-text-primary)' }}
                   />
-                  <button
-                    onClick={applyCustomAngle}
-                    className="px-6 py-2 border border-white/20 rounded-lg hover:bg-white/10 transition-colors text-white/80 text-sm font-medium"
-                  >
-                    应用
-                  </button>
                 </div>
-              </div>
-
-              {/* Current State */}
-              <div className="mb-6 flex items-center gap-2 text-sm text-white/50">
-                <span>当前：</span>
-                <span className="text-white/70">旋转 {rotation}°</span>
-                {flipH && <span className="text-white/70">| 水平翻转</span>}
-                {flipV && <span className="text-white/70">| 垂直翻转</span>}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex space-x-3">
                 <button
-                  onClick={handleApply}
-                  className="flex-1 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
+                  type="button"
+                  onClick={applyCustomAngle}
+                  className="px-6 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    border: '1px solid var(--home-tag-border)',
+                    color: 'var(--home-tag-ink)',
+                  }}
                 >
-                  应用变换
-                </button>
-                <button
-                  onClick={handleReset}
-                  className="px-6 py-3 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/70"
-                >
-                  重置
+                  应用
                 </button>
               </div>
             </div>
-          )}
 
-          {/* Result */}
-          {result && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-2">
-                  <div className="w-6 h-6 bg-green-500/20 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <span className="font-medium text-white">变换完成</span>
-                </div>
-              </div>
-
-              <img
-                src={result}
-                alt="变换后"
-                className="max-h-64 mx-auto rounded-xl shadow-2xl mb-6"
-              />
-
-              <button
-                onClick={handleDownload}
-                className="w-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
+            {/* Current State */}
+            <div
+              className="mb-6 flex flex-wrap items-center gap-2 text-sm"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              <span>当前：</span>
+              <span
+                className="font-semibold"
+                style={{ color: 'var(--home-text-primary)' }}
               >
-                下载变换后的图片
+                旋转 {rotation}°
+              </span>
+              {flipH && (
+                <span
+                  className="font-semibold"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                >
+                  | 水平翻转
+                </span>
+              )}
+              {flipV && (
+                <span
+                  className="font-semibold"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                >
+                  | 垂直翻转
+                </span>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleApply}
+                className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
+              >
+                应用变换
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
+                重置
               </button>
             </div>
-          )}
-        </div>
-      </main>
-    </div>
+          </div>
+        )}
+
+        {/* Result */}
+        {result && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <div className="flex items-center gap-2 mb-4">
+              <div
+                className="w-6 h-6 rounded-full flex items-center justify-center"
+                style={{
+                  backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                  color: '#059669',
+                }}
+              >
+                <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+              </div>
+              <span
+                className="font-semibold"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                变换完成
+              </span>
+            </div>
+
+            <img
+              src={result}
+              alt="变换后"
+              className="max-h-64 mx-auto rounded-xl shadow-lg mb-6"
+            />
+
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="w-full py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-btn-primary-bg)',
+                color: 'var(--home-btn-primary-fg)',
+              }}
+            >
+              下载变换后的图片
+            </button>
+          </div>
+        )}
+      </div>
+    </ToolShell>
   );
 }

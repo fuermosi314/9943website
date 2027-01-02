@@ -61,22 +61,40 @@ export default function RotationButtons({ onRotate, size = 'md' }: RotationButto
   return (
     <div className="flex gap-2">
       <button
+        type="button"
         onPointerDown={(e) => handlePointerDown(e, -1)}
         onPointerUp={handlePointerUp}
         onPointerLeave={cleanup}
         onPointerCancel={cleanup}
-        className={`${btnSize} flex items-center justify-center rounded-full bg-[#1a1a2e]/90 border border-white/20 text-white/70 hover:text-white hover:border-[#fb6400]/50 transition-colors active:bg-[#fb6400]/20`}
+        className={`${btnSize} flex items-center justify-center rounded-full border transition-colors hover:border-[var(--home-accent)] active:scale-95 cursor-pointer shadow-sm`}
+        style={{
+          background: 'var(--home-glass-bg)',
+          borderColor: 'var(--home-glass-border)',
+          color: 'var(--home-text-primary)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+        }}
         title="逆时针旋转"
+        aria-label="逆时针旋转"
       >
         ↺
       </button>
       <button
+        type="button"
         onPointerDown={(e) => handlePointerDown(e, 1)}
         onPointerUp={handlePointerUp}
         onPointerLeave={cleanup}
         onPointerCancel={cleanup}
-        className={`${btnSize} flex items-center justify-center rounded-full bg-[#1a1a2e]/90 border border-white/20 text-white/70 hover:text-white hover:border-[#fb6400]/50 transition-colors active:bg-[#fb6400]/20`}
+        className={`${btnSize} flex items-center justify-center rounded-full border transition-colors hover:border-[var(--home-accent)] active:scale-95 cursor-pointer shadow-sm`}
+        style={{
+          background: 'var(--home-glass-bg)',
+          borderColor: 'var(--home-glass-border)',
+          color: 'var(--home-text-primary)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+        }}
         title="顺时针旋转"
+        aria-label="顺时针旋转"
       >
         ↻
       </button>

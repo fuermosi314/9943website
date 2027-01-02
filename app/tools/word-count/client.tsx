@@ -1,9 +1,17 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useMemo } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import {
+  AlignLeft,
+  BookOpen,
+  FileText,
+  Hash,
+  Pilcrow,
+  Trash2,
+  Type,
+} from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import { useToolHistory } from '@/lib/useToolHistory';
 
 export default function WordCount() {
   useToolHistory('word-count');
@@ -36,76 +44,141 @@ export default function WordCount() {
   }, [text]);
 
   const statItems = [
-    { label: '字符数', value: stats.characters, icon: '📝' },
-    { label: '不含空格', value: stats.charactersNoSpaces, icon: '🔤' },
-    { label: '单词数', value: stats.words, icon: '📖' },
-    { label: '行数', value: stats.lines, icon: '📋' },
-    { label: '段落数', value: stats.paragraphs, icon: '📄' },
+    { label: '字符数', value: stats.characters, Icon: Type },
+    { label: '不含空格', value: stats.charactersNoSpaces, Icon: Hash },
+    { label: '单词数', value: stats.words, Icon: BookOpen },
+    { label: '行数', value: stats.lines, Icon: AlignLeft },
+    { label: '段落数', value: stats.paragraphs, Icon: Pilcrow },
   ];
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="document" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">字数统计</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Stats */}
-            <div className="md:col-span-1">
-              <div className="glass-card p-6 sticky top-28">
-                <h2 className="text-base font-semibold text-white mb-5">统计结果</h2>
-                <div className="space-y-4">
-                  {statItems.map((item, index) => (
-                    <div
-                      key={item.label}
-                      className="flex items-center justify-between py-2 animate-fade-in"
-                      style={{ animationDelay: `${index * 100}ms` }}
-                    >
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm">{item.icon}</span>
-                        <span className="text-sm text-white/60">{item.label}</span>
-                      </div>
-                      <span className="text-lg font-semibold text-[#fb6400]">
-                        {item.value.toLocaleString()}
+    <ToolShell
+      title="字数统计"
+      toolId="word-count"
+      category="document"
+      maxWidth="4xl"
+      icon={
+        <FileText
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+          {/* Stats */}
+          <div className="md:col-span-1">
+            <div className="glass-card p-5 sm:p-6 md:sticky md:top-24">
+              <div className="flex items-center justify-between mb-4">
+                <h2
+                  className="text-base font-bold"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  统计结果
+                </h2>
+                <span
+                  className="text-xs font-medium px-2 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    color: 'var(--home-tag-ink)',
+                  }}
+                >
+                  实时
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {statItems.map(({ label, value, Icon }, index) => (
+                  <div
+                    key={label}
+                    className="flex items-center justify-between px-3 py-2.5 rounded-xl animate-fade-in"
+                    style={{
+                      animationDelay: `${index * 60}ms`,
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: 'var(--home-tag-bg)',
+                          color: 'var(--home-accent-ink)',
+                        }}
+                      >
+                        <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+                      </span>
+                      <span
+                        className="text-sm font-medium truncate"
+                        style={{ color: 'var(--home-text-secondary)' }}
+                      >
+                        {label}
                       </span>
                     </div>
-                  ))}
-                </div>
+                    <span
+                      className="text-lg font-bold font-mono tabular-nums"
+                      style={{ color: 'var(--home-accent-ink)' }}
+                    >
+                      {value.toLocaleString()}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
+          </div>
 
-            {/* Input */}
-            <div className="md:col-span-2">
-              <div className="glass-card p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-base font-semibold text-white">输入文本</h2>
-                  <button
-                    onClick={() => setText('')}
-                    className="text-sm text-white/40 hover:text-[#fb6400] transition-colors"
+          {/* Input */}
+          <div className="md:col-span-2">
+            <div className="glass-card p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2
+                    className="text-base font-bold"
+                    style={{ color: 'var(--home-text-primary)' }}
                   >
-                    清空
-                  </button>
+                    输入文本
+                  </h2>
+                  <p
+                    className="text-xs mt-0.5"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    粘贴或输入任意文本，左侧将即时更新全部统计指标
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setText('')}
+                  disabled={!text}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                  style={{
+                    backgroundColor: 'var(--home-chip-muted-bg)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>清空</span>
+                </button>
+              </div>
+              <div
+                className="site-focus-shell rounded-2xl p-3.5"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
                 <textarea
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   placeholder="在此输入或粘贴文本..."
-                  className="w-full min-h-48 h-64 sm:h-96 px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none"
+                  aria-label="待统计文本"
+                  className="site-focus-inner w-full min-h-48 h-64 sm:h-96 bg-transparent text-sm leading-relaxed resize-none"
+                  style={{ color: 'var(--home-text-primary)' }}
                 />
               </div>
             </div>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

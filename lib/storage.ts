@@ -9,6 +9,15 @@ const TOOL_FAVORITES_KEY = '9943-tool-favorites';
 const TOOL_HISTORY_KEY = '9943-tool-history';
 const MAX_TOOL_HISTORY = 100;
 
+export const TOOL_FAVORITES_EVENT = '9943-favorites-changed';
+
+function emitFavoritesChanged(favorites: string[]): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent(TOOL_FAVORITES_EVENT, { detail: favorites })
+  );
+}
+
 export function getToolFavorites(): string[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -28,6 +37,7 @@ export function toggleToolFavorite(toolId: string): string[] {
     favorites.splice(index, 1);
   }
   localStorage.setItem(TOOL_FAVORITES_KEY, JSON.stringify(favorites));
+  emitFavoritesChanged(favorites);
   return favorites;
 }
 
@@ -38,6 +48,7 @@ export function isToolFavorite(toolId: string): boolean {
 export function setToolFavorites(favorites: string[]): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(TOOL_FAVORITES_KEY, JSON.stringify(favorites));
+  emitFavoritesChanged(favorites);
 }
 
 export interface ToolHistoryRecord {

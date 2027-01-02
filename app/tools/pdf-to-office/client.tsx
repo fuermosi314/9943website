@@ -1,9 +1,10 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef, useEffect } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 import {
   type OutputFormat,
@@ -110,7 +111,7 @@ export default function PdfToOffice() {
       const exported = await convertExtractedPdfToOffice(
         docData,
         { fileName: file.name, fileSize: file.size },
-        outputFormat,
+        outputFormat
       );
 
       revokeCurrentResultUrl();
@@ -152,194 +153,353 @@ export default function PdfToOffice() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="document" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">PDF 转 Office</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in space-y-6">
-          {/* Upload Area */}
-          <div className="glass-card p-6 animate-slide-up">
-            <h2 className="text-base font-semibold text-white mb-4">上传 PDF 文件</h2>
+    <ToolShell
+      title="PDF 转 Office"
+      toolId="pdf-to-office"
+      category="document"
+      maxWidth="4xl"
+      icon={
+        <FileSpreadsheet
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in space-y-6">
+        {/* Upload Area */}
+        <div className="glass-card p-5 sm:p-6 animate-slide-up">
+          <h2
+            className="text-base font-bold mb-4"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            上传 PDF 文件
+          </h2>
+          <div
+            {...dropProps}
+            onClick={() => fileInputRef.current?.click()}
+            className="border-2 border-dashed rounded-2xl p-8 sm:p-10 text-center cursor-pointer transition-all"
+            style={{
+              borderColor: isDragging
+                ? 'var(--home-accent)'
+                : 'var(--home-border-strong)',
+              backgroundColor: isDragging
+                ? 'var(--home-tag-bg)'
+                : 'var(--home-input-bg)',
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleFileChange}
+              className="hidden"
+            />
             <div
-              {...dropProps}
-              onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-all ${
-                isDragging
-                  ? 'border-[#fb6400] bg-[#fb6400]/10'
-                  : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
-              }`}
+              className="w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center"
+              style={{
+                background: 'var(--home-icon-bg)',
+                border: '1px solid var(--home-icon-border)',
+                color: 'var(--home-accent-ink)',
+              }}
             >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <div className="text-4xl mb-3">📄</div>
-              <p className="text-white/60 text-sm">
-                {isDragging ? '释放文件到这里' : '拖拽 PDF 到此，或点击选择文件，或按 Ctrl+V 粘贴'}
-              </p>
-              <p className="text-white/30 text-xs mt-2">支持 .pdf 格式 · 纯本地提取文本层，文件不上传服务器</p>
+              <Upload className="w-6 h-6" strokeWidth={1.8} />
             </div>
+            <p
+              className="text-sm font-semibold"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              {isDragging
+                ? '释放文件到这里'
+                : '拖拽 PDF 到此，或点击选择文件，或按 Ctrl+V 粘贴'}
+            </p>
+            <p
+              className="text-xs mt-2"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              支持 .pdf 格式 · 纯本地提取文本层，文件不上传服务器
+            </p>
           </div>
+        </div>
 
-          {/* File Info */}
-          {pdfInfo && (
-            <div className="glass-card p-6 animate-slide-up">
-              <h2 className="text-base font-semibold text-white mb-4">文件信息</h2>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="bg-white/5 rounded-xl p-4 text-center">
-                  <div className="text-xs text-white/40 mb-1">文件名</div>
-                  <div className="text-sm text-white truncate" title={pdfInfo.name}>
-                    {pdfInfo.name}
-                  </div>
+        {/* File Info */}
+        {pdfInfo && (
+          <div className="glass-card p-5 sm:p-6 animate-slide-up">
+            <h2
+              className="text-base font-bold mb-4"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              文件信息
+            </h2>
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
+              <div
+                className="rounded-xl p-3.5 text-center"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
+                <div
+                  className="text-xs mb-1"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  文件名
                 </div>
-                <div className="bg-white/5 rounded-xl p-4 text-center">
-                  <div className="text-xs text-white/40 mb-1">文件大小</div>
-                  <div className="text-sm text-[#fb6400] font-semibold">
-                    {formatFileSize(pdfInfo.size)}
-                  </div>
+                <div
+                  className="text-sm font-medium truncate"
+                  style={{ color: 'var(--home-text-primary)' }}
+                  title={pdfInfo.name}
+                >
+                  {pdfInfo.name}
                 </div>
-                <div className="bg-white/5 rounded-xl p-4 text-center">
-                  <div className="text-xs text-white/40 mb-1">页数</div>
-                  <div className="text-sm text-[#fb6400] font-semibold">{pdfInfo.pages} 页</div>
+              </div>
+              <div
+                className="rounded-xl p-3.5 text-center"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
+                <div
+                  className="text-xs mb-1"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  文件大小
+                </div>
+                <div
+                  className="text-sm font-bold font-mono"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                >
+                  {formatFileSize(pdfInfo.size)}
+                </div>
+              </div>
+              <div
+                className="rounded-xl p-3.5 text-center"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
+                <div
+                  className="text-xs mb-1"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  页数
+                </div>
+                <div
+                  className="text-sm font-bold font-mono"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                >
+                  {pdfInfo.pages} 页
                 </div>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Format Selection */}
-          {pdfInfo && !result && (
-            <div className="glass-card p-6 animate-slide-up">
-              <h2 className="text-base font-semibold text-white mb-4">目标格式</h2>
-              <div className="grid grid-cols-3 gap-3">
-                {([
+        {/* Format Selection */}
+        {pdfInfo && !result && (
+          <div className="glass-card p-5 sm:p-6 animate-slide-up">
+            <h2
+              className="text-base font-bold mb-4"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              目标格式
+            </h2>
+            <div className="grid grid-cols-3 gap-3">
+              {(
+                [
                   { value: 'docx' as OutputFormat, label: 'Word (.docx)', icon: '📝' },
                   { value: 'xlsx' as OutputFormat, label: 'Excel (.xlsx)', icon: '📊' },
                   { value: 'pptx' as OutputFormat, label: 'PowerPoint (.pptx)', icon: '📽️' },
-                ]).map((fmt) => (
+                ]
+              ).map((fmt) => {
+                const active = outputFormat === fmt.value;
+                return (
                   <button
                     key={fmt.value}
+                    type="button"
                     onClick={() => setOutputFormat(fmt.value)}
-                    className={`relative border rounded-xl p-4 text-center transition-all ${
-                      outputFormat === fmt.value
-                        ? 'bg-[#fb6400]/15 border-[#fb6400] shadow-lg shadow-orange-500/20'
-                        : 'bg-white/5 border-white/10 hover:border-white/30 hover:bg-white/10'
-                    }`}
+                    className="relative rounded-xl p-4 text-center transition-all cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--home-tag-bg)',
+                            border: '1.5px solid var(--home-accent)',
+                          }
+                        : {
+                            backgroundColor: 'var(--home-input-bg)',
+                            border: '1px solid var(--home-border-subtle)',
+                          }
+                    }
                   >
                     <div className="text-2xl mb-2">{fmt.icon}</div>
-                    <div className={`text-xs font-medium ${outputFormat === fmt.value ? 'text-[#fb6400]' : 'text-white/60'}`}>
+                    <div
+                      className="text-xs font-semibold"
+                      style={{
+                        color: active
+                          ? 'var(--home-accent-ink)'
+                          : 'var(--home-text-primary)',
+                      }}
+                    >
                       {fmt.label}
                     </div>
-                    {outputFormat === fmt.value && (
-                      <div className="absolute top-2 right-2 text-[10px] text-[#fb6400] bg-[#fb6400]/20 px-1.5 py-0.5 rounded font-medium">
+                    {active && (
+                      <div
+                        className="absolute top-2 right-2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                        style={{
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                        }}
+                      >
                         已选
                       </div>
                     )}
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Action Buttons */}
-          {pdfInfo && !result && (
-            <div className="flex gap-3 animate-slide-up">
-              <button
-                onClick={handleConvert}
-                disabled={isProcessing}
-                className="flex-1 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white font-medium rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isProcessing ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    正在提取文本并生成...
-                  </span>
-                ) : (
-                  '开始转换'
-                )}
-              </button>
-              <button
-                onClick={handleReset}
-                className="px-6 py-3 bg-white/10 text-white/60 rounded-xl hover:bg-white/20 transition-all"
-              >
-                重新选择
-              </button>
-            </div>
-          )}
+        {/* Action Buttons */}
+        {pdfInfo && !result && (
+          <div className="flex gap-3 animate-slide-up">
+            <button
+              type="button"
+              onClick={handleConvert}
+              disabled={isProcessing}
+              className="flex-1 py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-btn-primary-bg)',
+                color: 'var(--home-btn-primary-fg)',
+              }}
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="animate-spin w-4 h-4" />
+                  <span>正在提取文本并生成...</span>
+                </>
+              ) : (
+                '开始转换'
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-6 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+                color: 'var(--home-text-primary)',
+              }}
+            >
+              重新选择
+            </button>
+          </div>
+        )}
 
-          {/* Result */}
-          {result && (
-            <div className="glass-card p-6 animate-slide-up">
-              <h2 className="text-base font-semibold text-white mb-4">转换完成</h2>
-              <div className="bg-white/5 rounded-xl p-6 text-center">
-                <div className="text-4xl mb-3">{result.isScanned ? '⚠️' : '✅'}</div>
-                <p className="text-white text-sm font-medium mb-1">{result.name}</p>
-                {result.isScanned ? (
-                  <div className="mt-3 mb-4 max-w-xl mx-auto rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300 leading-relaxed">
-                    {SCANNED_PDF_NOTICE}
-                  </div>
-                ) : (
-                  <p className="text-white/50 text-xs mb-4">
-                    已从 {result.pagesWithText}/{result.pageCount} 页提取共{' '}
-                    <span className="text-[#fb6400] font-semibold">
-                      {result.totalChars.toLocaleString()}
-                    </span>{' '}
-                    字，并写入 {result.format.toUpperCase()} 文件
-                  </p>
-                )}
-                <div className="flex gap-3 justify-center">
-                  <button
-                    onClick={handleDownload}
-                    className="px-6 py-2.5 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white text-sm font-medium rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all"
-                  >
-                    下载文件
-                  </button>
-                  <button
-                    onClick={() => {
-                      revokeCurrentResultUrl();
-                      setResult(null);
-                    }}
-                    className="px-5 py-2.5 bg-white/10 text-white/70 text-sm rounded-xl hover:bg-white/20 transition-all"
-                  >
-                    切换格式重转
-                  </button>
-                  <button
-                    onClick={handleReset}
-                    className="px-5 py-2.5 bg-white/10 text-white/60 text-sm rounded-xl hover:bg-white/20 transition-all"
-                  >
-                    转换其他文件
-                  </button>
-                </div>
-              </div>
-              <p className="text-xs text-white/30 mt-3 text-center">
-                提示：本工具提取 PDF 原生文本层并按页/段落整理；复杂排版或图片内容请结合专业文档工具微调
+        {/* Result */}
+        {result && (
+          <div className="glass-card p-5 sm:p-6 animate-slide-up">
+            <h2
+              className="text-base font-bold mb-4"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              转换完成
+            </h2>
+            <div
+              className="rounded-2xl p-6 text-center"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+              }}
+            >
+              <div className="text-4xl mb-3">{result.isScanned ? '⚠️' : '✅'}</div>
+              <p
+                className="text-sm font-semibold mb-1.5"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                {result.name}
               </p>
+              {result.isScanned ? (
+                <div
+                  className="mt-3 mb-5 max-w-xl mx-auto rounded-xl px-4 py-3 text-xs leading-relaxed"
+                  style={{
+                    backgroundColor: 'rgba(217, 119, 6, 0.12)',
+                    border: '1px solid rgba(217, 119, 6, 0.34)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  {SCANNED_PDF_NOTICE}
+                </div>
+              ) : (
+                <p
+                  className="text-xs mb-5"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  已从 {result.pagesWithText}/{result.pageCount} 页提取共{' '}
+                  <span
+                    className="font-bold font-mono"
+                    style={{ color: 'var(--home-accent-ink)' }}
+                  >
+                    {result.totalChars.toLocaleString()}
+                  </span>{' '}
+                  字，并写入 {result.format.toUpperCase()} 文件
+                </p>
+              )}
+              <div className="flex flex-wrap gap-3 justify-center">
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className="px-6 py-2.5 text-sm font-bold rounded-xl transition-opacity hover:opacity-95 cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-btn-primary-bg)',
+                    color: 'var(--home-btn-primary-fg)',
+                  }}
+                >
+                  下载文件
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    revokeCurrentResultUrl();
+                    setResult(null);
+                  }}
+                  className="px-5 py-2.5 text-sm font-medium rounded-xl transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    border: '1px solid var(--home-tag-border)',
+                    color: 'var(--home-tag-ink)',
+                  }}
+                >
+                  切换格式重转
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="px-5 py-2.5 text-sm font-medium rounded-xl transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-chip-muted-bg)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  转换其他文件
+                </button>
+              </div>
             </div>
-          )}
+            <p
+              className="text-xs mt-3.5 text-center leading-relaxed"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              提示：本工具提取 PDF 原生文本层并按页/段落整理；复杂排版或图片内容请结合专业文档工具微调
+            </p>
+          </div>
+        )}
 
-          {/* Error */}
-          {error && (
-            <div className="glass-card p-4 animate-fade-in border border-red-500/30">
-              <p className="text-red-400 text-sm text-center">{error}</p>
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
+        {/* Error */}
+        {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
+      </div>
+    </ToolShell>
   );
 }

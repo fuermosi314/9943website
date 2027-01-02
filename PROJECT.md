@@ -17,47 +17,34 @@
 - **技术栈**: Next.js 14 + React 18 + Tailwind CSS 3 + TypeScript
 - **项目路径**: `/home/huang/claude/vs/work/9943小工具大全`
 - **部署计划**: 本地开发 → Git → Vercel 发布
-- **当前工具数量**: 58 个（自动统计自 `lib/tools.ts`）
+- **当前工具数量**: 55 个（自动统计自 `lib/tools.ts`，二期 Batch 0 下线「AI智能桌面整理大师」与「智能弹幕」并移除空分类 `software`，`48执行` 下线已失效的 VALORANT 灵敏度生成器外站）
 
 ---
 
 ## 2. 设计系统
 
-### 双视觉体系与样式隔离
-- **正式首页（`/`）**：已切换为去暖橙双皮肤 × 浅/深双主题体系（通过 `app/layout.tsx` pre-hydration 脚本与 `HomeShowcase` 挂载 `html[data-home-active='true']` 严格隔离，离开首页后自动清除）：
+### 全站双皮肤 × 浅/深双主题体系（二期 Batch 0 底座已提升为全站共享）
+- **全站统一底座**：通过 `app/layout.tsx` 全路由 pre-hydration 防闪烁脚本 + `components/SiteThemeProvider.tsx` + `lib/site-prefs.ts`（持久化键 `localStorage['9943-home-prefs']`）将双皮肤 × 浅/深双主题语义变量、`SiteCursorAndRipple` 硬件光标/水波纹及 `SiteGlassAssistant` 玻璃客服提升为全站共享层：
   - **默认皮肤 `sky-blue`**：浅色「晴空天蓝」（`#EDF6FC` 底 / `#1A2B3C` 主文 / `#3B96EA` 强调）与深色「深海星夜」（`#0F1B29` 底 / `#E8F2FA` 主文 / `#5EB4FA` 强调）
   - **可选皮肤 `forest-sage`**：浅色「森氧雾青」（`#EEF3EE` 底 / `#24352B` 主文 / `#6E937C` 强调）与深色「深松针青夜色」（`#14201C` 底 / `#E6EFE9` 主文 / `#8FB8A8` 强调）
-  - 桌面端（`>=1024px`）采用单上下文懒加载 WebGL2 柔和极光（`<=1 canvas`）；移动端（`<1024px`）、粗指针、系统减动效或开启「省电 / 简洁背景模式」自动降级为纯 CSS 静态雾面（`0 canvas`）
-- **子工具页（35 个 `app/tools/*`）与 `/feedback`**：暂保留既有深色网格光晕皮肤（待二期统一换皮），严禁被首页浅色变量或全局规则串色。
+  - 首页（`/`）桌面端（`>=1024px`）保留单上下文懒加载 WebGL2 柔和极光（`<=1 canvas`），移动端（`<1024px`）与 `prefers-reduced-motion` 自动降级纯 CSS；子工具页通过 `<ToolShell>` 统一采用纯 CSS 静态轻光雾双主题底（**0 WebGL `<canvas>`**）与固定毛玻璃顶栏（左侧 `BackButton` + 居中防碰撞共享科技感标题 `TechTitle` + 右侧「玫瑰红收藏按钮（按 `toolId`）+ 皮肤快切 + 明暗快切 + `FullscreenButton`」）。
+  - 视觉约束：正文/说明/标签/按钮均满足 WCAG AA `>= 4.5:1`，全站收藏红心统一使用语义变量 `--site-fav-heart`（浅色 `#E11D48` / 深色 `#FB7185`），彻底清零旧暖橙（`#fb6400`/`#ff8c00`）与旧深蓝黑（`#0a0a1a`）；输入框外层使用 `.site-focus-shell` `:focus-within` 柔光，并在 `input/textarea/select`、`.ReactCrop`、`canvas` 及 `.native-cursor` 区域保留原生光标让位；首页点击站内工具卡片通过 `components/CardTransitionOverlay.tsx` 触发全局 FLIP 玻璃展开全屏转场，返回首页时执行轻盈淡出（`prefers-reduced-motion` 自动降级）；全部 28 个网站工具（23 外站 + 5 官方下载页）的真实网站图标已本地化至 `public/site-icons/`。
+- **二期换皮进度**：**全站收官** —— Batch 0 底座与样板页（`/feedback`、`word-count`、`site/[slug]`）、Batch 0.5（`TechTitle` + 顶栏收藏 + 玫瑰红心）、Batch 1（12 页）、Batch 2+3（17 页 + 6 组件）及 Batch 4（`tianjige` + `earth-cannon` 分层双主题玻璃外围 UI 与暗色画布保留）已全部完成。
 
-### 子工具页颜色方案（深色网格皮肤）
-| 用途 | 颜色值 | 说明 |
-|------|--------|------|
-| 主色（橙色） | `#fb6400` | 按钮、Logo、标题、选中态 |
-| 渐变终止色 | `#ff8c00` | 橙色渐变的另一端 |
-| 强调/危险 | `#ff4444` | 红色脉冲点等 |
-| 页面背景 | `#0a0a1a` | 深蓝黑色 |
-| 玻璃卡片背景 | `rgba(255,255,255,0.05)` | 毛玻璃效果 |
-| 卡片悬浮边框 | `rgba(251,100,0,0.3)` | 橙色发光 |
-| 正文色 | `#ffffff` | 白色文字 |
-| 副文字 | `white/50` (50%透明) | 描述文字 |
-| 次要文字 | `white/30` ~ `white/60` | 辅助信息 |
-
-### CSS 变量 (globals.css)
+### 全局语义化 CSS 变量 (`app/globals.css`)
 ```css
---color-primary: #fb6400;
---color-primary-dark: #e55a00;
---color-accent: #ff8c00;
---color-bg: #0a0a1a;
---color-card: rgba(255, 255, 255, 0.05);
---color-border: rgba(255, 255, 255, 0.1);
+--home-bg / --home-text-primary / --home-text-secondary
+--home-accent / --home-accent-ink / --home-mist
+--home-glass-bg / --home-glass-border / --home-glass-shadow
+--home-card-bg / --home-card-shadow / --home-input-bg
+--home-btn-primary-bg / --home-btn-primary-fg
+--home-focus-ring / --home-error-bg / --home-error-border / --home-error-ink
+/* 兼容别名：--color-primary / --color-primary-dark / --color-bg / --color-text */
 ```
 
 ### 背景效果
-页面背景有三层叠加（通过 body::before 和 body::after 实现）：
-1. **渐变光晕**: 橙色/蓝色/紫色三个径向渐变
-2. **网格线**: 50px × 50px 的白色细线网格（3% 透明度）
-3. 任何工具页面的背景效果应与此保持一致
+- **首页（`/`）**：桌面端单上下文 WebGL2 柔和极光 + 轻雾层，移动端（`<1024px`）与 `prefers-reduced-motion` 自动降级为纯 CSS 静态雾面
+- **子页（`<ToolShell>`）**：纯 CSS 静态轻光雾双主题底（`.site-stage` + 静态光雾，零 WebGL `<canvas>`、无旧 50px 网格线）
 
 ### 字体
 - **系统字体栈**（不加载任何网络字体）:
@@ -74,8 +61,8 @@
 |------|------|
 | `animate-fade-in` | 淡入 + 上移 10px，0.5s |
 | `animate-slide-up` | 淡入 + 上移 20px，0.6s |
-| `animate-glow` | 橙色光晕脉冲，2s 循环 |
-| `glass-card` | 毛玻璃卡片样式，悬浮时橙色发光边框 |
+| `animate-glow` | 双主题柔光脉冲，2s 循环 |
+| `glass-card` | 双主题毛玻璃卡片样式，悬浮时主色柔光边框 |
 
 ---
 
@@ -106,11 +93,12 @@
 │   │   └── idm-release/route.ts # IDM 最新版本信息（抓官网 exe 链接）
 │   ├── api/voidtools-release/
 │   │   └── route.ts         # Everything 最新稳定版版本号（抓官网）
+│   ├── api/steampp-release/
+│   │   └── route.ts         # Watt Toolkit 最新版本与 GitHub Release 直链（1h ISR 缓存 + 网页回退 + 兜底）
 │   └── tools/
 │       ├── bmi/             # BMI 计算器
 │       ├── calculator/      # 专业计算器
 │       ├── consumables/     # 耗知通（消耗品管理）
-│       ├── desktop-cleaner/ # AI智能桌面整理大师
 │       ├── earth-cannon/    # 毁灭地球的电磁炮
 │       ├── everything/      # Everything 下载
 │       ├── fast-download/   # 高速下载
@@ -132,7 +120,6 @@
 │       ├── random-generator/# 随机数生成器
 │       ├── simple-note/     # 简单记（日记工具）
 │       ├── site/[slug]/     # 网站工具详情页（动态路由）
-│       ├── smart-danmu/     # 智能弹幕
 │       ├── steam/           # Steam 客户端下载
 │       ├── steampp/         # Watt Toolkit 下载
 │       ├── tianjige/        # 天机阁（3D 家居收纳）
@@ -143,25 +130,29 @@
 │       ├── wheel/           # 大转盘
 │       └── word-count/      # 字数统计
 ├── components/
-│   ├── home/                # 正式首页双主题组件体系（HomeShowcase、HomeToolCard、HomeGlassAssistant、HomeAtmosphere、HomeSoftAurora、HomeSettingsPanel、HomeCommandModal、HomeMobileDock、HomeCursorAndRipple、HomeTechTitle、HomeThemeToggle、HomeBrandBadge、homeSearch.ts、homeSolarAtmosphere.ts、homeToolMeta.ts、homeToolIcons.ts、home.css）
-│   ├── ui/
-│   │   └── ThoughtLine.tsx  # 子工具页 ChatWidget 思考计时条
-│   ├── ChatWidget.tsx       # 子工具页与反馈页右下角 AI 客服气泡（pathname === '/' 时自动 return null 让位给 HomeGlassAssistant）
-│   ├── BackButton.tsx       # 统一返回按钮（回分类页）
-│   ├── FullscreenButton.tsx # 全屏切换按钮
-│   ├── CategorySelector.tsx # 分类选择器
-│   ├── DatePicker.tsx       # 日期选择器
+│   ├── home/                # 正式首页双主题组件体系（HomeShowcase、HomeToolCard、HomeAtmosphere、HomeSoftAurora、HomeSettingsPanel、HomeCommandModal、HomeMobileDock、HomeThemeToggle、HomeBrandBadge、homeSearch.ts、homeSolarAtmosphere.ts、homeToolMeta.ts、homeToolIcons.ts、home.css）
+│   ├── SiteThemeProvider.tsx # 全站双主题与偏好状态上下文（同步 localStorage['9943-home-prefs'] 与 html data-home-*）
+│   ├── SiteCursorAndRipple.tsx # 全站原生 CSS 硬件光标套件与清泉点击水波纹（挂载于 app/layout.tsx）
+│   ├── SiteGlassAssistant.tsx # 全站通用双形态玻璃 AI 客服（挂载于 app/layout.tsx，首页移动端由 Dock 唤起，子页右下角悬浮球唤起）
+│   ├── CardTransitionOverlay.tsx # 全站卡片 FLIP 展开全屏转场与返回轻淡出层（挂载于 app/layout.tsx，支持 reduced-motion 自动降级与超时兜底）
+│   ├── TechTitle.tsx        # 全站共享科技感矢量字形标题（首页主标题 + <ToolShell> 子页顶栏复用，移除尺寸小字、非对称校准选框居中留白）
+│   ├── ToolShell.tsx        # 二期统一子页壳层（纯 CSS 静雾双主题底 + 固定防碰撞毛玻璃顶栏 + TechTitle + 玫瑰红收藏按钮 + 皮肤/明暗快切）
+│   ├── BackButton.tsx       # 统一双主题返回按钮（?from=search|favorites|history 优先，其余回跳 /?category=<分类>）
+│   ├── FullscreenButton.tsx # 双主题全屏切换按钮
+│   ├── CategorySelector.tsx # 双主题玻璃态分类选择器（含 document.body Portal 弹窗）
+│   ├── DatePicker.tsx       # 双主题玻璃态日期选择器
 │   ├── TopicInput.tsx       # [爆款开头] 主题输入框
 │   ├── PlatformSelector.tsx # [爆款开头] 平台选择器
 │   ├── ContentTypeSelector.tsx # [爆款开头] 内容类型选择
 │   ├── HookCard.tsx         # [爆款开头] 单个 hook 卡片
 │   ├── HookGrid.tsx         # [爆款开头] hook 网格展示
-│   ├── ErrorBanner.tsx      # [爆款开头] 错误提示
+│   ├── ErrorBanner.tsx      # 双主题玻璃态错误提示横幅
 │   ├── HistoryPanel.tsx     # [爆款开头] 历史记录面板
 │   └── tianjige/            # [天机阁] 3D 相关组件
 ├── lib/
+│   ├── site-prefs.ts        # 全站双皮肤/主题与自定义指针偏好契约与序列化工具
 │   ├── tools.ts             # 工具数据定义 + 分类 + 搜索
-│   ├── faq.ts               # 客服问答知识库（130 条，供 AI 客服的 system prompt 使用）
+│   ├── faq.ts               # 客服问答知识库（120 条，供 AI 客服的 system prompt 使用）
 │   ├── site-features.ts     # 网站工具的功能特点（详情页 + AI 客服知识源）
 │   ├── types.ts             # TypeScript 类型
 │   ├── prompts.ts           # DeepSeek 提示词模板
@@ -183,6 +174,7 @@
 │   ├── douyin-browser.ts    # 抖音解析（无头 Chromium + 登录 cookie + Upstash 缓存，见 7.4）
 │   └── upstash.ts           # Upstash REST 极简封装（统一 getClientIp、缓存 + 跨实例限流与 fail-open 内存降级）
 ├── public/pdfjs/            # pdf.js worker（pdf.worker.min.mjs，本地化避免外部 CDN）
+├── public/site-icons/       # 全部 28 个网站工具（23 外站 + 5 官方下载页）本地化真实网站图标
 ├── .env.local               # DeepSeek API 配置
 ├── tailwind.config.ts
 ├── postcss.config.js
@@ -203,8 +195,7 @@
 | `dev` | 开发工具 | 🔧 | 在线编译器导航 |
 | `life` | 生活工具 | 🎯 | BMI 计算器、单位换算、专业计算器、视频去水印、简单记、耗知通、高速下载、天机阁 |
 | `entertainment` | 娱乐工具 | 🎮 | 大转盘、二维码生成、随机数生成器、爆款开头生成器、毁灭地球的电磁炮 |
-| `website` | 网站工具 | 🌐 | Excalidraw, Carbon, JSON 格式化, CodeSandbox, Photopea, KMS 激活, PDF24 Tools, S7 资源库, FMHY, 便民查询网, 爱看机器人, Steam 下载, 图吧工具箱, Image Splitter, 柒夜导航, PhWalls, 纸由我 PaperMe, VirusTotal, Learn Git Branching, Watt Toolkit, AI Short, 云游君的厨房, 菜鸟教程, Human Benchmark, Everything 下载, TreeSize 下载, VALORANT 灵敏度生成器, Steam 租号, 网易UU远程 下载 |
-| `software` | 软件工具 | 💿 | AI智能桌面整理大师、智能弹幕 |
+| `website` | 网站工具 | 🌐 | Excalidraw, Carbon, JSON 格式化, CodeSandbox, Photopea, KMS 激活, PDF24 Tools, S7 资源库, FMHY, 便民查询网, 爱看机器人, Steam 下载, 图吧工具箱, Image Splitter, 柒夜导航, PhWalls, 纸由我 PaperMe, VirusTotal, Learn Git Branching, Watt Toolkit, AI Short, 云游君的厨房, 菜鸟教程, Human Benchmark, Everything 下载, TreeSize 下载, Steam 租号, 网易UU远程 下载 |
 
 ### 收藏和历史功能
 - **收藏工具**: 每个工具卡片右上角有心形收藏按钮，点击可收藏/取消收藏，收藏后在"收藏工具"分类页面显示
@@ -228,7 +219,7 @@
 ### 5.2 正式首页导航与搜索体系（`components/home/`）
 - **顶栏浮岛**：左侧 `HomeBrandBadge`（透明棱镜 9943 徽章，`<Link href="/feedback">` 保留跳转意见反馈页契约）、中间实时拼音/首字母/模糊检索框（`homeSearch.ts` + `Ctrl+K` 快捷检索弹窗 `HomeCommandModal`）、右侧浅/深主题切换开关（`HomeThemeToggle`）。
 - **视口分级分类导航**：宽屏（`>=1600px`）固定左侧可展开磨砂分类栏 + 偏好设置入口；中屏（`1024–1599px`）顶部悬浮分类条；移动端（`<1024px`）吸顶大圆角搜索框（`16px` 防 iOS 缩放）+ 横向分类芯片 + 底部固定 4 项悬浮玻璃 Dock（`HomeMobileDock`：[ 全部 | 收藏 | 历史 | AI 客服 ]）。
-- **双形态玻璃 AI 客服（`HomeGlassAssistant`）**：桌面端右下角低调磨砂入口展开聊天面板，移动端由底栏 Dock 第 4 项唤起半屏玻璃抽屉；直连真实 `/api/chat` 流式 SSE（`{"t"}`/`{"e"}`/`{"done":true}`），支持停止断流、清空对话、`isComposing` 保护、以及自动解析 AI 回复中的 `「工具名」` / `/tools/...` 渲染可点击推荐工具小卡（不写本地聊天存储）。旧全局 `ChatWidget` 在 `pathname === '/'` 时自动 `return null` 让位，35 个子工具页与 `/feedback` 原样保留。
+- **全站双形态玻璃 AI 客服（`SiteGlassAssistant`，挂载于 `app/layout.tsx`）**：桌面端右下角低调磨砂入口（`z-40`）展开聊天面板（`z-[95]`）；移动端首页由底栏 Dock 第 4 项唤起半屏玻璃抽屉，子工具页与反馈页右下角展示双主题玻璃悬浮球（严守页面级 FAB `bottom: calc(6rem + env(safe-area-inset-bottom, 0px))` 避让契约）；直连真实 `/api/chat` 流式 SSE（`{"t"}`/`{"e"}`/`{"done":true}`），支持停止断流、清空对话、`isComposing` 保护、以及自动解析 AI 回复中的 `「工具名」` / `/tools/...` 渲染可点击推荐工具小卡（不写本地聊天存储）。旧 `ChatWidget.tsx` 与 `components/ui/ThoughtLine.tsx` 已彻底移除。
 
 ### 5.3 工具卡片与收藏排序（`HomeToolCard`）
 - **统一等高槽位**：所有卡片外层固定 `h-[168px]` 槽位（`grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`），桌面悬停启用防抖动向上/向下避让延伸面板展示详细说明与亮点标签，强辨识度软件/外站支持矢量/原生图标 0ms 两态直切。
@@ -240,13 +231,12 @@
 - 点击网站工具卡片 → 进入介绍页面（功能特点列表）→ "点击前往"按钮 → 新标签页打开外部链接
 - 介绍页风格统一，使用 `lib/site-features.ts` 的 `siteFeatures` 数据（同一份数据也注入 AI 客服）
 
-### 5.6 工具页面布局规范
-每个工具页面应包含：
-- 顶部导航栏（返回按钮 + 9943 Logo）
-- 工具标题 + 描述
-- 工具功能区
-- 底部装饰元素（与网站整体风格一致）
-- 背景效果（网格线 + 光晕，与首页一致）
+### 5.6 工具页面布局规范（二期 `<ToolShell>` 标准）
+新接入二期双主题的工具页面统一由 `components/ToolShell.tsx` 包裹，包含：
+- 纯 CSS 轻光雾静态双主题背景（严禁引入 WebGL `<canvas>`）
+- 统一固定毛玻璃顶栏（左侧 `BackButton` 返回上级分类 + 居中标题 + 右侧「皮肤快切 + 明暗快切 + `FullscreenButton`」）
+- 双主题玻璃卡片（`.glass-card`）与外层 `:focus-within` 柔光输入壳（`.site-focus-shell`），正文/标签满足 WCAG AA >= 4.5:1
+- 底部留足避让空间，不与全站右下角玻璃客服悬浮球重叠
 
 ### 5.7 上传交互规范
 
@@ -525,13 +515,8 @@ const { isDragging, dropProps } = useFileUpload({
 - Canvas 裁剪输出，支持 PNG/JPG/WebP 下载
 - 移动端触摸操作支持
 
-### 7.14 VALORANT 灵敏度生成器 (valorant-sens)
-- 网站工具，归类于「网站工具」分类，跳转外部站点
-- 基于鼠标 DPI 与鼠标垫大小，生成专属 VALORANT（无畏契约）游戏内灵敏度
-- 快速瞄准测试（flick）：目标随机出现，统计命中数、平均反应时间、命中率、平均距离
-- 自动计算 eDPI，提供游戏内设置指引（灵敏度 + DPI 校准说明）
-- 支持一键复制灵敏度数值，VALORANT 风格 UI
-- 完全免费，浏览器直接运行，无需注册
+### 7.14 VALORANT 灵敏度生成器（已下线）
+- `48执行`（2027-01-02）全站外链连通性体检确认原第三方 WorkBuddy 外链持续返回 403「链接不完整」已失效，遂从 `lib/tools.ts`、`lib/site-features.ts`、`lib/faq.ts`、首页联动元数据/图标/检索配置及 `public/site-icons/` 中全量下线。
 
 ### 7.15 Steam 租号 (steamshare)
 - 网站工具，归类于「网站工具」分类，跳转外部站点
@@ -540,19 +525,8 @@ const { isDragging, dropProps } = useFileUpload({
 - 支持在线续租，游玩不断档；兑换码兑换时长
 - 账号共享安全可靠，全程客服支持
 
-### 7.16 AI智能桌面整理大师 (desktop-cleaner)
-- 软件工具分类，Windows 桌面程序（非网页工具）
-- 从 GitHub `fuermosi314/apps` 的 latest release 自动获取版本号（请求失败 / 403 限流时兜底 v2.0.1 的 `AI-clean-master.2.0.0.exe`）
-- 规格标注：Windows 64位 · 97MB
-- 「⚡ 高速下载」按钮跳转 `/tools/fast-download?url=<release 地址>`，不在本站直接托管安装包
-
-### 7.17 智能弹幕 (smart-danmu)
-- 软件工具分类，Windows 桌面弹幕助手（非网页工具）
-- 从 GitHub `fuermosi314/apps` 的 latest release 自动获取版本号（请求失败 / 403 限流时兜底 v2.0.1）
-  - 注意：与 desktop-cleaner 读的是**同一个仓库**，所以两个页面正常显示同一个版本号
-- 规格标注：Windows 64位 · 75MB
-- 「⚡ 高速下载」按钮跳转 `/tools/fast-download?url=<release 地址>`
-- 基于开源项目 DanmuAI
+### 7.16 AI智能桌面整理大师 & 智能弹幕（已下线）
+- 二期 Batch 0（`36执行`）已正式下线 `app/tools/desktop-cleaner/` 与 `app/tools/smart-danmu/` 路由目录，并从 `lib/tools.ts`（含空分类 `software`）、首页联动数据与 `lib/faq.ts` 同步清除。
 
 ### 7.18 PDF 转 Office (pdf-to-office)
 - 纯前端提取 PDF 原生文本层并导出 Word（`.docx`）、Excel（`.xlsx`）、PowerPoint（`.pptx`），核心逻辑抽离在 `lib/pdf-to-office.ts`
@@ -582,8 +556,7 @@ const { isDragging, dropProps } = useFileUpload({
 - **实时最新**: Steam（官方 CDN 固定别名，与官网 about 页同文件）、网易UU远程（官方 302 接口）、
   TreeSize 便携版与安装版（官网无版本号 URL）、IDM（抓官网页面）、aria2（GitHub latest，API 每小时刷新）
 - **自动获取**: Everything（`/api/voidtools-release` 抓官网 1.4.x 稳定版，每小时刷新，兜底 1.4.1.1032）、
-  Watt Toolkit（浏览器直接请求 Gitee latest，兜底 3.1.0）、
-  desktop-cleaner / smart-danmu（GitHub latest，非 2xx 时走内置兜底）
+  Watt Toolkit（浏览器直接请求 Gitee latest，兜底 3.1.0）
 - **注意**: Everything 两个「便携版」指向 `.zip` 便携包，不是 `.Lite-Setup.exe`（后者是精简安装版）
 - **注意**: TreeSize 安装版必须用 `TreeSizeFreeSetup.exe`（官网当前主安装包）；
   `TreeSizeFreeSetup_x86.exe` 是 2021 年的 32 位旧版
@@ -611,7 +584,7 @@ const { isDragging, dropProps } = useFileUpload({
 |------|------|------|------|
 | `9943-tool-favorites` | storage.ts | 工具收藏列表（工具ID数组） | 无 |
 | `9943-tool-history` | storage.ts | 工具使用历史（toolId + timestamp） | 100 条 |
-| `9943-home-prefs` | HomeSettingsPanel.tsx / HomeShowcase.tsx | 首页外观偏好（皮肤、浅/深主题、指针开关与颜色、省电简洁背景模式） | 无 |
+| `9943-home-prefs` | `lib/site-prefs.ts` / `SiteThemeProvider.tsx` / `HomeSettingsPanel.tsx` | 全站外观偏好（皮肤、浅/深主题、自定义指针开关与颜色） | 无 |
 | `9943-fav-sort-hint-seen` | HomeShowcase.tsx | 收藏区长按排序一次性提示已读标记 | 无 |
 | `wheel-custom-presets` | wheel 页面 | 自定义转盘类别 | 无 |
 | `wheel-current-items` | wheel 页面 | 当前转盘选项 | 无 |
@@ -742,8 +715,8 @@ lang: 'zh-CN'
 本文档是项目的唯一权威设计文档。任何代码变更如导致本文档描述与实际情况不一致，**必须同步更新**本文档对应章节，确保文档始终反映项目当前状态。
 
 ### 风格一致性：
-- 首页使用双皮肤 × 浅/深双主题（默认晴空天蓝 / 深海星夜，可选森氧雾青），通过 `html[data-home-active='true']` 隔离
-- 子工具页与 `/feedback` 暂保留既有深色网格光晕皮肤（`#0a0a1a` + `#fb6400` 强调色 + `glass-card`），新增子工具页保持一致直至二期换皮
+- 全站已统一采用双皮肤 × 浅/深双主题底座（默认晴空天蓝 / 深海星夜，可选森氧雾青），通过 `app/layout.tsx` 全路由 pre-hydration 脚本 + `SiteThemeProvider` 同步，严禁回退暖橙（`#fb6400`/`#ff8c00`）与旧深蓝黑（`#0a0a1a`）
+- 子工具页统一接入 `components/ToolShell.tsx`（Batch 0 已完成 `/feedback`、`/tools/word-count`、`/tools/site/[slug]`，其余 30 个子页按 Batch 1–4 推进）
 - 新增/变更工具须同步维护 `lib/tools.ts`、`lib/site-features.ts`、`lib/faq.ts` 及首页联动文件 `components/home/homeToolMeta.ts`、`homeToolIcons.ts`、`homeSearch.ts`
 
 ---
@@ -760,9 +733,9 @@ lang: 'zh-CN'
 - [x] **【最高优先级】网站智能客服（AI 问答助手）** —— **已完成并端到端实测**
   - **需求**：网站右下角提供 AI 客服，访客可就"有哪些工具、怎么用、为什么失败"提问，AI 依据站内知识作答
   - **技术方案（已论证，不引入外部平台）**：不使用 Coze / 毕昇等平台，直接在现有项目内实现
-    - [x] `lib/faq.ts` — 问答文档（130 条）
+    - [x] `lib/faq.ts` — 问答文档（121 条）
     - [x] `app/api/chat/route.ts` — 调用 DeepSeek，注入知识
-    - [x] `components/ChatWidget.tsx` — 右下角聊天气泡，挂载于 `app/layout.tsx`
+    - [x] `components/SiteGlassAssistant.tsx` — 全站通用双形态玻璃 AI 客服，挂载于 `app/layout.tsx`（取代旧版 `ChatWidget.tsx`）
   - **知识来源（三份，全部全量注入 system prompt）**：
     1. `lib/tools.ts` 工具目录 —— 每行 `- [分类] 名称：描述（站内页面/外部网站｜用户也可能说：keywords…）`，
        **`keywords` 必须一起注入**：它是按「用户会怎么问」写的口语化说法，
@@ -780,8 +753,8 @@ lang: 'zh-CN'
     `app/tools/site/[slug]/client.tsx` 里，那是个带 `'use client'` 的模块 ——
     服务端路由 import 它拿到的是客户端引用，读不到实际的值。要同时喂给详情页和客服，
     只能抽到 `lib/site-features.ts`。**新增外部网站时，功能特点加在这个文件里**
-  - **知识体积（2026-12-29 `13执行` 同步后实测）**：工具目录（58 个）5,340 字符 + FAQ（130 条）17,438 字符 +
-    外部网站功能特点（25 个）2,524 字符 = **25,302 字符**（上一轮 2026-10-23 为 25,733）。
+  - **知识体积（2027-01-02 `48执行` 下线失效外站后实测）**：工具目录（55 个）5,050 字符 + FAQ（120 条）15,920 字符 +
+    外部网站功能特点（24 个）2,401 字符 = **23,371 字符**（上一轮 `36执行` 为 23,751）。
     **注意这个数字极易过时**：每次增删 FAQ 条目都要重算，见下方「知识体积维护」
   - **关键结论**：**不需要向量数据库 / RAG**；全量注入 system prompt 反而更准（不会漏召），成本极低
   - **system prompt 的 12 条硬性规则**（`app/api/chat/route.ts`）：只依据资料回答、禁止编造；
@@ -825,7 +798,7 @@ lang: 'zh-CN'
       前端只在 `!res.ok` 时读 JSON；流已经开始之后的错误只能走 `{"e":...}` 事件
     - **中途掐断**：客户端 `cancel`（关页面 / 点清空）会 abort 上游 fetch，别让它白跑完还计费；
       超时用独立的 `AbortSignal.timeout(25s)`，这样收尾时能区分「上游超时」和「客户端先走了」
-    - **客户端**：`components/ChatWidget.tsx` 用 `res.body.getReader()` + `TextDecoder` 解析，
+    - **客户端**：`components/SiteGlassAssistant.tsx` 用 `res.body.getReader()` + `TextDecoder` 解析，
       按 `\n\n` 切事件（最后一段可能被 TCP 切在半路，要留到下一轮再拼）；
       助手气泡先占位、收到多少填多少，「三个点」只在还没收到第一个字时显示
     - **顺带修掉的老问题**：改造前「清空」只用 `requestIdRef` 丢弃迟到结果，
@@ -887,8 +860,8 @@ lang: 'zh-CN'
       ② `keywords` 注入工具目录；③ `siteFeatures` 抽到 `lib/site-features.ts` 并作为资料三注入；
       ④ FAQ 116 → 122 条；⑤ 12 个过短的 `description` 扩写
     - 修复后复测 20 条：原先 4 条失败全部转为通过，4 条部分通过全部转为通过，8 条回归用例无退化
-    - **本轮踩过的坑**：统计 `siteFeatures` 键数时用了 `(?=: \[)` 正则，把 `'human-benchmark'`、
-      `'valorant-sens'` 两个**带引号的键**漏掉了，一度误判成「这两个外部站点缺功能特点」。
+    - **本轮踩过的坑**：统计 `siteFeatures` 键数时用了 `(?=: \[)` 正则，把 `'human-benchmark'` 等
+      **带引号的键**漏掉了，一度误判成「对应外部站点缺功能特点」。
       实际它俩的数据一直都在（Human Benchmark 那 9 条含 7 个测试项目名）。
       **教训**：核数据要用能覆盖引号键的写法，或者直接 `comm` 对两个集合
   - **FAQ 定稿过程存档**：经三轮独立核查（对文档核 → 对源码核 → 找茬评审），
@@ -975,6 +948,28 @@ lang: 'zh-CN'
   - 正式首页双形态玻璃客服（`HomeGlassAssistant`）接通真实 `/api/chat` 流式 SSE（含停止断流、清空、`isComposing` 防误发、自动解析推荐工具小卡），旧 `ChatWidget` 在 `pathname === '/'` 自动让位；`HomeBrandBadge` 恢复 `<Link href="/feedback">` 契约
   - 一次性修复 P0-1（移动端/触屏/键盘添加收藏）、P1-1（卡片内按钮键盘冒泡）、P1-2（返回状态 TTL 与外站/URL 冲突）、P1-3（手机 AI 抽屉推荐卡 `scrollY` 归零）、P1-4（边缘滚屏 `instant`）、P1-5（`app/layout.tsx` 仅首页 pre-hydration 防闪烁 + URL 分类初值）、P1-6（卡片原生 `<Link>` 语义与无障碍零嵌套）及全部高优 P2（全局 `html[data-home-active='true']` 样式隔离、移动端拖拽 `:active` 优先级与 `-webkit-touch-callout`、状态更新无副作用、无效收藏 ID 清洗、禁用按钮光标、共享单视口监听）
   - 同步修订 `AGENTS.md` 与 `PROJECT.md`
+- [x] **36执行（二期 Batch 0：全站双主题底座、统一子页壳层、全站玻璃客服与两旧软件下线，2027-01-02）** —— 零新增依赖完成：
+  - 抽离 `lib/site-prefs.ts`、`components/SiteThemeProvider.tsx` 与 `components/SiteCursorAndRipple.tsx`，将 `app/layout.tsx` pre-hydration 防闪烁脚本扩展至全站所有路由；清理 `app/globals.css`、`tailwind.config.ts` 与 `react-image-crop` 中的旧暖橙（`#fb6400`/`#ff8c00`）与旧深蓝黑（`#0a0a1a`），全站透传原生硬件光标与清泉水波纹并预留 `input/textarea/select`、`canvas`、`.ReactCrop`、`.native-cursor` 原生光标让位
+  - 将玻璃 AI 客服升格为全站通用组件 `components/SiteGlassAssistant.tsx` 挂载于 `app/layout.tsx`（首页保留桌面悬浮球 + 移动端 Dock 抽屉，子页右下角展示双主题玻璃悬浮球并守住 `bottom: calc(6rem + env(safe-area-inset-bottom, 0px))` 避让契约），彻底删除旧 `components/ChatWidget.tsx` 与 `components/ui/ThoughtLine.tsx`
+  - 新增统一子页壳层 `components/ToolShell.tsx`（纯 CSS 静态轻光雾双主题底、0 WebGL `<canvas>`、固定毛玻璃顶栏含 `BackButton` + 居中标题 + 皮肤/明暗快切 + `FullscreenButton`），并完成 `BackButton`、`FullscreenButton`、`CategorySelector`（含 Portal 弹窗）、`DatePicker`、`ErrorBanner` 五大共享组件双主题玻璃化改造
+  - 下线 `app/tools/desktop-cleaner/` 与 `app/tools/smart-danmu/`，同步移除 `lib/tools.ts` 空分类 `software`、首页联动元数据/检索别名与 `lib/faq.ts` 过期条目，重算三源知识库体积为 **23,751 字符**（56 工具 / 121 FAQ / 25 外站）
+  - 完成 `/feedback`、`/tools/word-count`、`/tools/site/[slug]` 三个样板页接入 `<ToolShell>` 与双主题验证
+- [x] **37执行（二期 Batch 0.5：共享 `TechTitle`、`<ToolShell>` 收藏与全站玫瑰红心，2027-01-02）** —— 零新增依赖完成：
+  - 将科技感标题抽离为全站共享 `components/TechTitle.tsx`（删除旧 `HomeTechTitle.tsx`），移除悬停尺寸像素小字并收紧四角选框留白，复用到 `<ToolShell>` 顶栏
+  - 为 `<ToolShell>` 新增可选 `toolId?: string` 属性与玻璃态收藏按钮（读写 `localStorage['9943-tool-favorites']` 并经由 `TOOL_FAVORITES_EVENT` 与首页实时双向同步），在 `app/globals.css` 定义双主题玫瑰红心语义变量 `--site-fav-heart`（浅色 `#E11D48` / 深色 `#FB7185`）统一首页卡片与子页顶栏
+- [x] **38执行（二期 Batch 1：12 个轻中量工具页双主题换皮，2027-01-02）** —— 零新增依赖完成：
+  - 完成图片类 6 页（`image-compress` / `image-convert` / `image-crop` / `image-resize` / `image-rotate` / `icon-extract`）与轻量工具类 6 页（`online-compiler` / `bmi` / `unit-converter` / `calculator` / `qrcode` / `random-generator`）接入 `<ToolShell>`、双主题玻璃体系、`.site-focus-shell` 与 `image-crop` 光标让位
+- [x] **39执行（二期 Batch 2 + Batch 3：17 个子工具页 + 6 个专用子组件换皮与 2 处隐藏 Bug 修复，2027-01-02）** —— 零新增依赖完成：
+  - 完成文档类 6 页（含 `pdf-to-md.tsx`）、站内官方下载类 5 页（`everything` / `treesize` / `steam` / `steampp` / `uuremote`）与数据/交互类 6 页（`simple-note` / `consumables` / `video-unwatermark` / `fast-download` / `wheel` / `hook-generator` 及 6 个 `Hook*`/`HistoryPanel` 子组件）全面双主题玻璃换皮，完整守住 `HistoryPanel` 与 `simple-note` 移动端 FAB `calc(6rem + safe-area)` 避让及全部业务防退化契约
+  - 顺带修复 `wheel` SVG 扇区/文本坐标未四舍五入引发的 SSR/客户端浮点末位水合警告，以及 `lib/category-manager.ts` 首次冷启动并发 `initDefaultCategories` 使用 `store.add` 引发的主键冲突竞态（改为幂等 `store.put`）
+- [x] **40执行（二期 Batch 4 + 全局 FLIP 卡片转场 + 文档收官，2027-01-02）** —— 零新增依赖完成：
+  - `tianjige`（主页 + 12 个专属 UI 组件）与 `earth-cannon` 接入 `<ToolShell flush>` 与分层双主题玻璃外围 UI/弹窗，保留沉浸暗色 3D/2D 画布并在画布容器显式挂载 `.native-cursor` 与 `data-native-cursor="true"`；完整守住天机阁快捷键/操作文案/`roomBounds.ts`/`ItemEditor` 窗口级图片粘贴、`CategorySelector` Portal 层级及地球大炮三层离屏自转性能
+  - 新增 `components/CardTransitionOverlay.tsx` 挂载于 `app/layout.tsx`：首页普通左键点击站内工具卡片触发全局 FLIP 玻璃展开全屏转场（放行 Ctrl/Cmd/Shift/中键原生新标签语义，内置超时兜底防卡死遮罩），点击 `BackButton` 返回首页触发轻量淡出过渡且完整保留 `/?category=` / `?from=` 与滚动/搜索恢复；开启 `prefers-reduced-motion` 时自动降级
+  - 同步更新 `AGENTS.md` 与 `PROJECT.md` 反映二期全站双主题现状
+- [x] **42–48执行（二期细节精修、网站图标全量本地化、下载源升级与正式封板发版，2027-01-02）** —— 零新增依赖完成：
+  - `42–45执行`：精修全站 `TechTitle` 字号、舒适字距与非对称上下居中选框留白；加固 `<ToolShell>` 窄内容页顶栏宽度保底（`max-w-4xl`）与 `overflow-x-clip` 防碰撞布局；精简 `HomeSettingsPanel`（更名「自定义指针」、移除手动「省电 / 简洁背景模式」开关及全部 `forceCssDowngrade` 引用，保留移动端 `<1024px` 与 `prefers-reduced-motion` 自动降级）；打通「首页搜索 → 点进子页 (`?from=search`) → 返回还原搜索词与结果列表并自动清理 URL」完整闭环
+  - `46执行`：全量拉取并校验网站工具真实官方图标本地化存至 `public/site-icons/`（彻底摒弃外链 favicon 服务），首页卡片（优先 `nativeImageSrc`）、`/tools/site/[slug]` 与 5 个官方下载页全面对齐透明底圆角高清呈现
+  - `47–48执行`：全站下载链与 24 外站连通性实测体检，修复 `app/tools/steam/client.tsx` 已 404 的旧 macOS `Steam.dmg`（三端升级至 `cdn.fastly.steamstatic.com`）；Watt Toolkit (`app/tools/steampp/client.tsx`) 彻底弃用 Gitee，新增 1h ISR 缓存接口 `app/api/steampp-release/route.ts`（GitHub API → GitHub Web `releases/latest` + `expanded_assets` 回退 → `v3.4.0` AOT 兜底），并排提供「高速下载」（`/tools/fast-download?url=...`）与「GitHub 直连」；下线实测 403 失效的 VALORANT 灵敏度生成器外站（全站工具数 `56 → 55`，重算三源知识库体积为 **23,371 字符**，28 个网站图标位于 `public/site-icons/`），通过全量构建与四大硬雷区终审后推送上线
 - [ ] 右上角在线人数功能（计划接入实时统计）
 - [ ] Git 上传 + Vercel 部署
 - [ ] 开发工具分类的工具补充

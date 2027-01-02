@@ -1,10 +1,14 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import BackButton from '@/components/BackButton';
+import { ArrowUpRight, Globe, SearchX, Sparkles } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
 import { tools } from '@/lib/tools';
 import { siteFeatures } from '@/lib/site-features';
 import { useToolHistory } from '@/lib/useToolHistory';
+import { getHomeToolLucideIcon } from '@/components/home/homeToolIcons';
+import { getHomeToolMeta } from '@/components/home/homeToolMeta';
+import { NativeBrandSvg } from '@/components/home/HomeToolCard';
 
 export default function SiteDetailClient() {
   const params = useParams();
@@ -14,128 +18,234 @@ export default function SiteDetailClient() {
   useToolHistory(slug);
 
   const tool = tools.find((t) => t.id === slug);
-  const features = tool ? (siteFeatures[tool.id] || []) : [];
+  const features = tool ? siteFeatures[tool.id] || [] : [];
 
   if (!tool) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-6xl mb-6">🔍</div>
-          <h1 className="text-2xl font-bold text-[#fb6400] mb-4">未找到该工具</h1>
-          <p className="text-gray-400 mb-8">抱歉，您访问的工具不存在或已被移除</p>
+      <ToolShell title="未找到该工具" category="website" maxWidth="2xl">
+        <div className="glass-card p-8 sm:p-10 text-center max-w-md mx-auto mt-8 animate-fade-in">
+          <div
+            className="w-16 h-16 mx-auto mb-5 rounded-2xl flex items-center justify-center"
+            style={{
+              backgroundColor: 'var(--home-tag-bg)',
+              border: '1px solid var(--home-tag-border)',
+              color: 'var(--home-accent-ink)',
+            }}
+          >
+            <SearchX className="w-8 h-8" strokeWidth={1.8} />
+          </div>
+          <h2
+            className="text-2xl font-bold mb-2"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            未找到该工具
+          </h2>
+          <p
+            className="text-sm mb-6"
+            style={{ color: 'var(--home-text-secondary)' }}
+          >
+            抱歉，您访问的工具不存在或已被移除
+          </p>
           <button
+            type="button"
             onClick={() => router.push('/')}
-            className="px-6 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] rounded-xl font-semibold hover:scale-105 transition-transform"
+            className="px-6 py-3 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--home-btn-primary-bg)',
+              color: 'var(--home-btn-primary-fg)',
+            }}
           >
             返回首页
           </button>
         </div>
-      </div>
+      </ToolShell>
     );
   }
 
+  const ToolIcon = getHomeToolLucideIcon(tool);
+  const meta = getHomeToolMeta(tool);
+  const nativeImageSrc =
+    meta.nativeImageSrc || (tool.icon.startsWith('/') ? tool.icon : undefined);
+  const nativeBrandId = meta.nativeBrandId;
+
   return (
-    <div className="min-h-screen bg-black text-white">
-      {/* Nav bar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/10 safe-area-top">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center">
-          <BackButton category="website" />
-          <div className="ml-auto flex items-center gap-2">
-            <img src="/logo.png" alt="9943" className="w-5 h-5 rounded" />
-            <span className="text-xs text-[#fb6400] font-semibold">9943小工具大全</span>
+    <ToolShell
+      title={tool.name}
+      toolId={tool.id}
+      category="website"
+      maxWidth="2xl"
+      icon={
+        <Globe
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in space-y-6 sm:space-y-8">
+        {/* Hero Card */}
+        <section className="glass-card p-6 sm:p-8 text-center">
+          <div className="flex justify-center mb-5">
+            {nativeImageSrc ? (
+              <div
+                className="w-24 h-24 flex items-center justify-center"
+                data-testid="site-hero-icon"
+                data-icon-kind="native-image"
+              >
+                <img
+                  src={nativeImageSrc}
+                  alt={tool.name}
+                  className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm"
+                />
+              </div>
+            ) : nativeBrandId ? (
+              <div
+                className="w-24 h-24 flex items-center justify-center"
+                data-testid="site-hero-icon"
+                data-icon-kind="native-brand-svg"
+              >
+                <NativeBrandSvg
+                  brandId={nativeBrandId}
+                  className="w-20 h-20 drop-shadow-sm"
+                />
+              </div>
+            ) : (
+              <div
+                className="w-24 h-24 rounded-3xl flex items-center justify-center p-4"
+                data-testid="site-hero-icon"
+                data-icon-kind="fallback-lucide"
+                style={{
+                  background: 'var(--home-icon-bg)',
+                  border: '1px solid var(--home-icon-border)',
+                  boxShadow: 'var(--home-glass-shadow)',
+                }}
+              >
+                <ToolIcon
+                  className="w-11 h-11"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                  strokeWidth={1.8}
+                />
+              </div>
+            )}
           </div>
-        </div>
-      </nav>
 
-      <main className="pt-28 pb-16 px-4 animate-fade-in">
-        <div className="max-w-2xl mx-auto">
-          {/* Icon */}
-          <div className="text-center mb-8">
-            <div className={`inline-block p-8 rounded-3xl mb-6 ${tool.icon.startsWith('/') ? 'border border-white/5' : 'glass-card border border-white/10'}`}>
-              {tool.icon.startsWith('/') ? (
-                <img src={tool.icon} alt={tool.name} className="w-20 h-20 object-contain" />
-              ) : (
-                <span className="text-7xl block">{tool.icon}</span>
-              )}
-            </div>
-          </div>
-
-          {/* Name with glow */}
-          <h1 className="text-4xl md:text-5xl font-bold text-center mb-6">
+          <div className="mb-3 flex justify-center">
             <span
-              className="text-[#fb6400]"
-              style={{ textShadow: '0 0 20px rgba(251, 100, 0, 0.5), 0 0 40px rgba(251, 100, 0, 0.3)' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--home-tag-bg)',
+                border: '1px solid var(--home-tag-border)',
+                color: 'var(--home-tag-ink)',
+              }}
             >
-              {tool.name}
+              <Globe className="w-3.5 h-3.5" />
+              网站工具 · 外部收录
             </span>
-          </h1>
+          </div>
 
-          {/* Description */}
-          <p className="text-white/50 text-lg text-center mb-12">{tool.description}</p>
+          <h2
+            className="text-3xl sm:text-4xl font-bold mb-3 break-words"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            {tool.name}
+          </h2>
 
-          {/* Features list */}
-          <div className="glass-card rounded-2xl p-8 mb-12 border border-white/10">
-            <h2 className="text-lg font-semibold mb-6 flex items-center gap-3">
-              <span className="w-1.5 h-5 bg-gradient-to-b from-[#fb6400] to-[#ff8c00] rounded-full" />
-              功能特点
-            </h2>
+          <p
+            className="text-sm sm:text-base max-w-xl mx-auto leading-relaxed"
+            style={{ color: 'var(--home-text-secondary)' }}
+          >
+            {tool.description}
+          </p>
+
+          {tool.tags.length > 0 && (
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {tool.tags.slice(0, 6).map((tag) => (
+                <span
+                  key={tag}
+                  className="px-2.5 py-1 rounded-full text-xs font-medium"
+                  style={{
+                    backgroundColor: 'var(--home-chip-muted-bg)',
+                    color: 'var(--home-text-primary)',
+                  }}
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Features List */}
+        {features.length > 0 && (
+          <section className="glass-card p-6 sm:p-8">
+            <h3
+              className="text-base sm:text-lg font-bold mb-5 flex items-center gap-2.5"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              <span
+                className="w-1.5 h-5 rounded-full shrink-0"
+                style={{ backgroundColor: 'var(--home-accent)' }}
+              />
+              <span>功能特点</span>
+            </h3>
             <div className="space-y-3">
               {features.map((feature, i) => (
                 <div
                   key={i}
-                  className="flex items-start gap-3 group"
-                  style={{ animationDelay: `${i * 100}ms` }}
+                  className="flex items-start gap-3 px-3.5 py-3 rounded-xl"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
                 >
-                  <span className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg bg-gradient-to-r from-[#fb6400]/20 to-[#ff8c00]/20 text-[#fb6400] text-xs font-bold mt-0.5">
+                  <span
+                    className="shrink-0 w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold font-mono tabular-nums mt-0.5"
+                    style={{
+                      backgroundColor: 'var(--home-tag-bg)',
+                      border: '1px solid var(--home-tag-border)',
+                      color: 'var(--home-tag-ink)',
+                    }}
+                  >
                     {i + 1}
                   </span>
-                  <span className="text-white/70 text-sm">{feature}</span>
+                  <span
+                    className="text-sm leading-relaxed"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    {feature}
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
+        )}
 
-          {/* CTA Button */}
-          <div className="text-center">
-            <a
-              href={tool.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-3 px-12 py-4 text-lg font-bold text-white rounded-2xl bg-gradient-to-r from-[#fb6400] to-[#ff8c00] hover:scale-105 hover:shadow-[0_0_30px_rgba(251,100,0,0.4)] active:scale-95 transition-all duration-300"
-            >
-              点击前往
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-            </a>
-            <p className="text-white/20 text-xs mt-4">将在新标签页中打开外部链接</p>
-          </div>
-
-          {/* Decor */}
-          <div className="flex justify-center items-center gap-4 mt-16 opacity-30">
-            <div className="h-px w-20 bg-gradient-to-r from-transparent to-[#fb6400]" />
-            <div className="flex gap-2">
-              <div className="w-2 h-2 rounded-full bg-[#fb6400]" />
-              <div className="w-2 h-2 rounded-full bg-[#ff8c00]" />
-              <div className="w-2 h-2 rounded-full bg-[#fb6400]" />
-            </div>
-            <div className="h-px w-20 bg-gradient-to-l from-transparent to-[#ff8c00]" />
-          </div>
-
-          <div className="text-center mt-8 pb-8">
-            <p className="text-white/10 text-xs">9943小工具大全 · 更多工具等你探索</p>
-          </div>
-        </div>
-      </main>
-
-      {/* BG effects */}
-      <div className="fixed inset-0 pointer-events-none opacity-[0.03]"
-        style={{
-          backgroundImage: 'linear-gradient(rgba(251,100,0,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(251,100,0,0.5) 1px, transparent 1px)',
-          backgroundSize: '50px 50px',
-        }}
-      />
-      <div className="fixed top-1/3 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-[#fb6400]/[0.03] rounded-full blur-[120px] pointer-events-none" />
-    </div>
+        {/* CTA Section */}
+        <section className="text-center pt-1 pb-4">
+          <a
+            href={tool.externalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="site-external-cta"
+            className="inline-flex items-center justify-center gap-2.5 px-10 py-3.5 text-base font-bold rounded-2xl transition-all duration-200 hover:opacity-95 active:scale-[0.98]"
+            style={{
+              backgroundColor: 'var(--home-btn-primary-bg)',
+              color: 'var(--home-btn-primary-fg)',
+              boxShadow: 'var(--home-card-shadow-hover)',
+            }}
+          >
+            <span>点击前往</span>
+            <ArrowUpRight className="w-5 h-5" strokeWidth={2.2} />
+          </a>
+          <p
+            className="text-xs mt-3.5 flex items-center justify-center gap-1.5"
+            style={{ color: 'var(--home-text-secondary)' }}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>将在新标签页中打开外部链接 · 9943小工具大全</span>
+          </p>
+        </section>
+      </div>
+    </ToolShell>
   );
 }

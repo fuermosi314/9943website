@@ -2,8 +2,7 @@
 import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useRef, useEffect, useState, useCallback } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import ToolShell from '@/components/ToolShell';
 
 // ===== 轻量级 Simplex Noise =====
 class SimplexNoise {
@@ -442,7 +441,7 @@ function drawDog(ctx: CanvasRenderingContext2D, x: number, y: number, t: number,
   ctx.fill();
 
   // 太空服胸口星星徽章
-  ctx.fillStyle = '#fb6400';
+  ctx.fillStyle = '#F59E0B';
   drawStar5(ctx, 0, 15, 4, 2);
 
   // 肩带装饰
@@ -1643,68 +1642,93 @@ export default function EarthCannonPage() {
   }, []);
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="entertainment" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">毁灭地球的电磁炮</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
-
-      <main className="relative w-full h-screen overflow-hidden">
-        <canvas ref={canvasRef} className="absolute inset-0" />
-        <div className="absolute inset-0 flex flex-col items-center justify-end pb-16 pointer-events-none">
+    <ToolShell title="毁灭地球的电磁炮" toolId="earth-cannon" category="entertainment" maxWidth="7xl" flush>
+      <div className="relative w-full h-screen overflow-hidden" style={{ backgroundColor: '#050814' }}>
+        <canvas
+          ref={canvasRef}
+          className="native-cursor absolute inset-0"
+          data-native-cursor="true"
+          data-testid="earth-cannon-canvas"
+        />
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-end pb-12 sm:pb-16 px-4 pointer-events-none"
+          style={{ paddingBottom: 'calc(3.5rem + env(safe-area-inset-bottom, 0px))' }}
+        >
           {/* 蓄力进度条 */}
           {stateRef.current.isCharging && (
-            <div className="mb-4 animate-fade-in">
-              <p className="text-white/60 text-xs mb-1.5">蓄能中... {Math.floor(chargeLevel * 100)}%</p>
-              <div className="w-52 h-2.5 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="mb-4 px-5 py-3 rounded-2xl border shadow-xl animate-fade-in text-center"
+              style={{
+                background: 'var(--home-glass-bg)',
+                borderColor: 'var(--home-glass-border)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+              }}
+            >
+              <p className="text-[var(--home-text-primary)] text-xs font-medium mb-1.5">
+                蓄能中... {Math.floor(chargeLevel * 100)}%
+              </p>
+              <div className="w-52 h-2.5 rounded-full bg-[var(--home-chip-muted-bg)] overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-100"
                   style={{
                     width: `${chargeLevel * 100}%`,
                     background: chargeLevel < 0.5
-                      ? `linear-gradient(90deg, #4af, #8cf)`
+                      ? 'linear-gradient(90deg, #38bdf8, #60a5fa)'
                       : chargeLevel < 0.8
-                        ? `linear-gradient(90deg, #4af, #fb6400)`
-                        : `linear-gradient(90deg, #fb6400, #f44)`,
+                        ? 'linear-gradient(90deg, #38bdf8, #f59e0b)'
+                        : 'linear-gradient(90deg, #f59e0b, #ef4444)',
                   }}
                 />
               </div>
-              <p className="text-white/40 text-xs mt-1">松手发射</p>
+              <p className="text-[var(--home-text-secondary)] text-xs mt-1">松手发射</p>
             </div>
           )}
 
           {/* 主按钮 */}
           {showButton && (
-            <div className="text-center pointer-events-auto animate-fade-in">
+            <div
+              className="text-center pointer-events-auto animate-fade-in px-6 py-4 rounded-3xl border shadow-2xl"
+              style={{
+                background: 'var(--home-glass-bg)',
+                borderColor: 'var(--home-glass-border)',
+                backdropFilter: 'blur(20px)',
+                WebkitBackdropFilter: 'blur(20px)',
+              }}
+            >
               <button
+                type="button"
                 onMouseDown={handlePressStart}
                 onMouseUp={handlePressEnd}
                 onMouseLeave={handlePressEnd}
                 onTouchStart={handlePressStart}
                 onTouchEnd={handlePressEnd}
-                className="px-12 py-4 text-xl font-bold text-white rounded-2xl bg-gradient-to-r from-[#fb6400] to-[#ff8c00] hover:scale-105 hover:shadow-[0_0_40px_rgba(251,100,0,0.5)] active:scale-95 transition-all duration-300 shadow-lg shadow-orange-500/30 mb-3 select-none"
+                className="px-10 sm:px-12 py-3.5 text-lg sm:text-xl font-bold rounded-2xl bg-[var(--home-btn-primary-bg)] text-[var(--home-btn-primary-fg)] hover:opacity-92 hover:scale-[1.03] active:scale-95 transition-all duration-200 shadow-lg mb-2.5 select-none cursor-pointer"
               >
-                {stateRef.current.phase === 'aftermath' ? '🔥 再来一次' :
-                  '🔥 发射'}
+                {stateRef.current.phase === 'aftermath' ? '🔥 再来一次' : '🔥 发射'}
               </button>
-              <p className="text-white/40 text-sm">
-                {stateRef.current.phase === 'aftermath' ? '地球已被毁灭' :
-                  chargeInsufficient ? '蓄能不足，充能失败' :
-                  '点击发射，或按住蓄力一发毁灭地球'}
+              <p className="text-[var(--home-text-secondary)] text-xs sm:text-sm">
+                {stateRef.current.phase === 'aftermath'
+                  ? '地球已被毁灭'
+                  : chargeInsufficient
+                    ? '蓄能不足，充能失败'
+                    : '点击发射，或按住蓄力一发毁灭地球'}
               </p>
             </div>
           )}
 
           {/* 动画中状态提示 */}
           {!showButton && phase !== 'idle' && (
-            <div className="text-center animate-fade-in">
-              <p className="text-white/50 text-sm">
+            <div
+              className="text-center animate-fade-in px-5 py-2 rounded-full border shadow-lg"
+              style={{
+                background: 'var(--home-glass-bg)',
+                borderColor: 'var(--home-glass-border)',
+                backdropFilter: 'blur(18px)',
+                WebkitBackdropFilter: 'blur(18px)',
+              }}
+            >
+              <p className="text-[var(--home-text-primary)] text-sm font-medium">
                 {phase === 'charging' && '⚡ 蓄能中...'}
                 {phase === 'firing' && '💥 发射！'}
                 {phase === 'beam' && '🔵 光束飞行中...'}
@@ -1714,7 +1738,7 @@ export default function EarthCannonPage() {
             </div>
           )}
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

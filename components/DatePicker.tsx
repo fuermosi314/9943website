@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface DatePickerProps {
   value: string; // ISO string: "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm"
@@ -12,17 +13,35 @@ interface DatePickerProps {
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
-function parseValue(val: string): { year: number; month: number; day: number; hour: number; minute: number } {
+function parseValue(val: string): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+} {
   if (!val) {
     const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate(), hour: now.getHours(), minute: now.getMinutes() };
+    return {
+      year: now.getFullYear(),
+      month: now.getMonth(),
+      day: now.getDate(),
+      hour: now.getHours(),
+      minute: now.getMinutes(),
+    };
   }
   const parts = val.split('T');
   const datePart = parts[0];
   const timePart = parts[1] || '00:00';
   const [y, m, d] = datePart.split('-').map(Number);
   const [h, min] = timePart.split(':').map(Number);
-  return { year: y, month: m - 1, day: d, hour: h || 0, minute: min || 0 };
+  return {
+    year: y,
+    month: m - 1,
+    day: d,
+    hour: h || 0,
+    minute: min || 0,
+  };
 }
 
 function formatDisplay(val: string, showTime: boolean): string {
@@ -35,7 +54,13 @@ function formatDisplay(val: string, showTime: boolean): string {
   return dateStr;
 }
 
-export default function DatePicker({ value, onChange, showTime = false, placeholder = '选择日期', className = '' }: DatePickerProps) {
+export default function DatePicker({
+  value,
+  onChange,
+  showTime = false,
+  placeholder = '选择日期',
+  className = '',
+}: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const parsed = parseValue(value);
   const [viewYear, setViewYear] = useState(parsed.year);
@@ -77,7 +102,9 @@ export default function DatePicker({ value, onChange, showTime = false, placehol
   function selectDay(day: number) {
     const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     if (showTime) {
-      onChange(`${dateStr}T${String(selHour).padStart(2, '0')}:${String(selMinute).padStart(2, '0')}`);
+      onChange(
+        `${dateStr}T${String(selHour).padStart(2, '0')}:${String(selMinute).padStart(2, '0')}`
+      );
     } else {
       onChange(dateStr);
     }
@@ -85,19 +112,31 @@ export default function DatePicker({ value, onChange, showTime = false, placehol
   }
 
   function confirmTime() {
-    const dateStr = value ? value.split('T')[0] : `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(selected.day || today.getDate()).padStart(2, '0')}`;
-    onChange(`${dateStr}T${String(selHour).padStart(2, '0')}:${String(selMinute).padStart(2, '0')}`);
+    const dateStr = value
+      ? value.split('T')[0]
+      : `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(selected.day || today.getDate()).padStart(2, '0')}`;
+    onChange(
+      `${dateStr}T${String(selHour).padStart(2, '0')}:${String(selMinute).padStart(2, '0')}`
+    );
     setOpen(false);
   }
 
   function prevMonth() {
-    if (viewMonth === 0) { setViewYear(y => y - 1); setViewMonth(11); }
-    else setViewMonth(m => m - 1);
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
   }
 
   function nextMonth() {
-    if (viewMonth === 11) { setViewYear(y => y + 1); setViewMonth(0); }
-    else setViewMonth(m => m + 1);
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
   }
 
   const displayText = value ? formatDisplay(value, showTime) : '';
@@ -107,55 +146,124 @@ export default function DatePicker({ value, onChange, showTime = false, placehol
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className={`w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-left text-sm focus:outline-none focus:border-[#fb6400] transition-colors ${className}`}
+        className={`w-full px-3.5 py-2.5 rounded-xl text-left text-sm transition-all duration-150 cursor-pointer ${className}`}
+        style={{
+          backgroundColor: 'var(--home-input-bg)',
+          border: '1px solid var(--home-border-subtle)',
+          color: displayText
+            ? 'var(--home-text-primary)'
+            : 'var(--home-text-secondary)',
+        }}
       >
-        {displayText ? (
-          <span className="text-white">{displayText}</span>
-        ) : (
-          <span className="text-white/30">{placeholder}</span>
-        )}
+        {displayText || placeholder}
       </button>
 
       {open && (
-        <div ref={panelRef} className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="bg-[#1a1a2e] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-xs mx-0 sm:mx-4 border border-white/10 shadow-2xl">
+        <div
+          ref={panelRef}
+          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center backdrop-blur-sm"
+          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <div
+            className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-xs mx-0 sm:mx-4 backdrop-blur-2xl overflow-hidden"
+            style={{
+              background: 'var(--home-modal-bg)',
+              border: '1px solid var(--home-glass-border)',
+              boxShadow: 'var(--home-card-shadow-hover)',
+              color: 'var(--home-text-primary)',
+            }}
+          >
             {/* Header */}
-            <div className="p-4 border-b border-white/10 flex items-center justify-between">
-              <button type="button" onClick={prevMonth} className="w-8 h-8 flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+            <div
+              className="px-4 py-3.5 border-b flex items-center justify-between"
+              style={{ borderColor: 'var(--home-divider)' }}
+            >
+              <button
+                type="button"
+                onClick={prevMonth}
+                aria-label="上个月"
+                className="w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-chip-muted-bg)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
+                <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-white font-medium">{viewYear}年{viewMonth + 1}月</span>
-              <button type="button" onClick={nextMonth} className="w-8 h-8 flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+              <span
+                className="font-semibold text-sm"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                {viewYear}年{viewMonth + 1}月
+              </span>
+              <button
+                type="button"
+                onClick={nextMonth}
+                aria-label="下个月"
+                className="w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-chip-muted-bg)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
             {/* Weekday headers */}
             <div className="px-4 pt-3 grid grid-cols-7 gap-1">
-              {WEEKDAYS.map(d => (
-                <div key={d} className="text-center text-xs text-white/30 py-1">{d}</div>
+              {WEEKDAYS.map((d) => (
+                <div
+                  key={d}
+                  className="text-center text-xs font-medium py-1"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  {d}
+                </div>
               ))}
             </div>
 
             {/* Day grid */}
             <div className="px-4 pb-3 grid grid-cols-7 gap-1">
-              {Array.from({ length: firstDayOfWeek }).map((_, i) => <div key={`empty-${i}`} />)}
+              {Array.from({ length: firstDayOfWeek }).map((_, i) => (
+                <div key={`empty-${i}`} />
+              ))}
               {Array.from({ length: daysInMonth }).map((_, i) => {
                 const day = i + 1;
-                const isToday = day === today.getDate() && viewMonth === today.getMonth() && viewYear === today.getFullYear();
-                const isSelected = day === selected.day && viewMonth === selected.month && viewYear === selected.year;
+                const isToday =
+                  day === today.getDate() &&
+                  viewMonth === today.getMonth() &&
+                  viewYear === today.getFullYear();
+                const isSelected =
+                  Boolean(value) &&
+                  day === selected.day &&
+                  viewMonth === selected.month &&
+                  viewYear === selected.year;
                 return (
                   <button
                     key={day}
                     type="button"
                     onClick={() => selectDay(day)}
-                    className={`h-10 rounded-lg text-sm transition-colors ${
+                    className="h-9 rounded-lg text-sm font-medium transition-all cursor-pointer"
+                    style={
                       isSelected
-                        ? 'bg-[#fb6400] text-white font-medium'
+                        ? {
+                            backgroundColor: 'var(--home-btn-primary-bg)',
+                            color: 'var(--home-btn-primary-fg)',
+                          }
                         : isToday
-                          ? 'bg-white/10 text-[#fb6400]'
-                          : 'text-white/70 hover:bg-white/10'
-                    }`}
+                          ? {
+                              backgroundColor: 'var(--home-tag-bg)',
+                              color: 'var(--home-accent-ink)',
+                              border: '1px solid var(--home-tag-border)',
+                            }
+                          : {
+                              color: 'var(--home-text-primary)',
+                            }
+                    }
                   >
                     {day}
                   </button>
@@ -168,40 +276,67 @@ export default function DatePicker({ value, onChange, showTime = false, placehol
               <div className="px-4 pb-3 flex items-center justify-center gap-2">
                 <select
                   value={selHour}
-                  onChange={e => setSelHour(Number(e.target.value))}
-                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-white text-sm focus:outline-none focus:border-[#fb6400]"
+                  onChange={(e) => setSelHour(Number(e.target.value))}
+                  className="rounded-lg px-2.5 py-1.5 text-sm font-medium"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                    color: 'var(--home-text-primary)',
+                  }}
                 >
                   {Array.from({ length: 24 }).map((_, i) => (
-                    <option key={i} value={i} className="bg-[#1a1a2e]">{String(i).padStart(2, '0')}时</option>
+                    <option key={i} value={i}>
+                      {String(i).padStart(2, '0')}时
+                    </option>
                   ))}
                 </select>
-                <span className="text-white/30">:</span>
+                <span style={{ color: 'var(--home-text-secondary)' }}>:</span>
                 <select
                   value={selMinute}
-                  onChange={e => setSelMinute(Number(e.target.value))}
-                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-white text-sm focus:outline-none focus:border-[#fb6400]"
+                  onChange={(e) => setSelMinute(Number(e.target.value))}
+                  className="rounded-lg px-2.5 py-1.5 text-sm font-medium"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                    color: 'var(--home-text-primary)',
+                  }}
                 >
                   {Array.from({ length: 60 }).map((_, i) => (
-                    <option key={i} value={i} className="bg-[#1a1a2e]">{String(i).padStart(2, '0')}分</option>
+                    <option key={i} value={i}>
+                      {String(i).padStart(2, '0')}分
+                    </option>
                   ))}
                 </select>
               </div>
             )}
 
             {/* Actions */}
-            <div className="p-4 border-t border-white/10 flex gap-2">
-              <button type="button" onClick={() => setOpen(false)} className="flex-1 py-2 bg-white/5 hover:bg-white/10 text-white/70 rounded-lg text-sm transition-colors">
+            <div
+              className="p-4 border-t flex gap-2"
+              style={{ borderColor: 'var(--home-divider)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="flex-1 py-2 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-chip-muted-bg)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
                 取消
               </button>
-              {showTime ? (
-                <button type="button" onClick={confirmTime} className="flex-1 py-2 bg-[#fb6400] hover:bg-[#e55a00] text-white rounded-lg text-sm font-medium transition-colors">
-                  确定
-                </button>
-              ) : (
-                <button type="button" onClick={() => setOpen(false)} className="flex-1 py-2 bg-[#fb6400] hover:bg-[#e55a00] text-white rounded-lg text-sm font-medium transition-colors">
-                  确定
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={showTime ? confirmTime : () => setOpen(false)}
+                className="flex-1 py-2 rounded-xl text-sm font-semibold transition-opacity cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
+              >
+                确定
+              </button>
             </div>
           </div>
         </div>

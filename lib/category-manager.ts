@@ -70,7 +70,7 @@ async function initDefaultCategories(toolId: string): Promise<void> {
     const tx = db.transaction('categories', 'readwrite');
     const store = tx.objectStore('categories');
     for (const cat of DEFAULT_CATEGORIES) {
-      store.add(cat);
+      store.put(cat);
     }
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error); };

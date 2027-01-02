@@ -73,8 +73,6 @@ const TOOL_PINYIN_ALIASES: Record<string, string[]> = {
   steampp: ['watttoolkit', 'steamjiasu', 'steampp', 'watt'],
   uuremote: ['wangyiuuyuancheng', 'uuyuancheng', 'yuanchengkongzhi', 'uu', 'yc'],
   tbtool: ['tubagongjuxiang', 'tuba', 'tbgjx', 'yingjianjiance', 'tb'],
-  'desktop-cleaner': ['aizhinengzhuomianzhenglidashi', 'zhuomianzhengli', 'zmzl', 'zhuomian'],
-  'smart-danmu': ['zhinengdanmu', 'zndm', 'danmu', 'dm'],
   'online-compiler': ['zaixianbianyiqi', 'zxbyq', 'bianyiqi', 'biancheng', 'daima'],
   excalidraw: ['excalidraw', 'baiban', 'liuchengtu', 'huatu', 'siweidaotu'],
   carbon: ['carbon', 'daimajietu', 'daima', 'jietu'],
@@ -97,7 +95,6 @@ const TOOL_PINYIN_ALIASES: Record<string, string[]> = {
   cook: ['yunyoujundechufang', 'caipu', 'zuofan', 'chufang', 'cp'],
   runoob: ['cainiaojiaocheng', 'cnjc', 'jiaocheng', 'biancheng'],
   'human-benchmark': ['humanbenchmark', 'fanyingli', 'jiyili', 'ceshi'],
-  'valorant-sens': ['valorantlingmindushengchengqi', 'wuweiqiyue', 'lingmindu', 'edpi', 'valorant'],
   steamshare: ['steamzuhao', 'zuhao', 'zhanghao', 'steam'],
 };
 

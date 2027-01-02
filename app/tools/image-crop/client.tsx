@@ -1,16 +1,30 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
+
 import { useState, useRef, useCallback, useEffect } from 'react';
 import ReactCrop, { type PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import {
+  Check,
+  ChevronLeft,
+  Crop,
+  Maximize2,
+  RotateCcw,
+  Upload,
+} from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 
 // ---------------------------------------------------------------------------
 // Types & Constants
 // ---------------------------------------------------------------------------
-interface NaturalCrop { x: number; y: number; width: number; height: number }
+interface NaturalCrop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 const ASPECT_PRESETS = [
   { label: '自由', value: undefined },
@@ -63,11 +77,23 @@ function centerAspectCrop(dw: number, dh: number, aspect: number): PixelCrop {
   const w = dw * 0.8;
   const h = w / aspect;
   if (h <= dh) {
-    return { unit: 'px', x: Math.round((dw - w) / 2), y: Math.round((dh - h) / 2), width: Math.round(w), height: Math.round(h) };
+    return {
+      unit: 'px',
+      x: Math.round((dw - w) / 2),
+      y: Math.round((dh - h) / 2),
+      width: Math.round(w),
+      height: Math.round(h),
+    };
   }
   const h2 = dh * 0.8;
   const w2 = h2 * aspect;
-  return { unit: 'px', x: Math.round((dw - w2) / 2), y: Math.round((dh - h2) / 2), width: Math.round(w2), height: Math.round(h2) };
+  return {
+    unit: 'px',
+    x: Math.round((dw - w2) / 2),
+    y: Math.round((dh - h2) / 2),
+    width: Math.round(w2),
+    height: Math.round(h2),
+  };
 }
 
 // ===========================================================================
@@ -85,7 +111,12 @@ export default function ImageCrop() {
   const [error, setError] = useState('');
 
   // --- crop state ---
-  const [naturalCrop, setNaturalCrop] = useState<NaturalCrop>({ x: 0, y: 0, width: 0, height: 0 });
+  const [naturalCrop, setNaturalCrop] = useState<NaturalCrop>({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  });
   const [pixelCrop, setPixelCrop] = useState<PixelCrop | undefined>(undefined);
   const [aspect, setAspect] = useState<number | undefined>();
 
@@ -100,23 +131,17 @@ export default function ImageCrop() {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const cropContainerRef = useRef<HTMLDivElement>(null);
   const fullscreenContainerRef = useRef<HTMLDivElement>(null);
-  const initialisedRef = useRef(false);       // true after first onImageLoad
-  const fromInputsRef = useRef(false);        // skip onChange when syncing from number inputs
-  const fromNaturalRef = useRef(false);       // skip onChange when syncing from natural → pixel
+  const initialisedRef = useRef(false);
+  const fromInputsRef = useRef(false);
+  const fromNaturalRef = useRef(false);
 
-  // rAF throttle for crop changes
   const pendingCropRef = useRef<PixelCrop | null>(null);
   const rafRef = useRef<number | null>(null);
-  // pinch tracking
   const pinchBaseRef = useRef<{ dist: number; scale: number } | null>(null);
 
-  // --- derived ---
   const displayWidth = Math.round(imageSize.width * scale) || 0;
-  const shown = !isFullscreen; // whether normal layout is visible
+  const shown = !isFullscreen;
 
-  // ===================================================================
-  // File upload
-  // ===================================================================
   const processFile = useCallback((f: File) => {
     setError('');
     setFile(f);
@@ -144,9 +169,6 @@ export default function ImageCrop() {
     onReject: setError,
   });
 
-  // ===================================================================
-  // Image loaded — fires once (initial) + on every scale change (DOM resize)
-  // ===================================================================
   const onImageLoad = useCallback(
     (e: React.SyntheticEvent<HTMLImageElement>) => {
       const img = e.currentTarget;
@@ -155,7 +177,6 @@ export default function ImageCrop() {
       const ch = img.clientHeight;
 
       if (!initialisedRef.current) {
-        // --- FIRST LOAD ---
         initialisedRef.current = true;
         const nw = img.naturalWidth;
         const nh = img.naturalHeight;
@@ -165,8 +186,6 @@ export default function ImageCrop() {
         setPixelCrop(init);
         setNaturalCrop({ x: 0, y: 0, width: nw, height: nh });
       } else {
-        // --- SCALE CHANGED: img physical size changed → recompute pixelCrop ---
-        // naturalCrop is the source of truth in natural pixels
         setNaturalCrop((nat) => {
           fromNaturalRef.current = true;
           setPixelCrop(naturalToPixel(nat, img));
@@ -174,12 +193,9 @@ export default function ImageCrop() {
         });
       }
     },
-    [aspect],
+    [aspect]
   );
 
-  // ===================================================================
-  // rAF-throttled onChange from ReactCrop
-  // ===================================================================
   const onCropChange = useCallback((pc: PixelCrop) => {
     if (fromInputsRef.current || fromNaturalRef.current) return;
     const img = imgRef.current;
@@ -197,29 +213,36 @@ export default function ImageCrop() {
     }
   }, []);
 
-  // cleanup rAF
-  useEffect(() => () => { if (rafRef.current !== null) cancelAnimationFrame(rafRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    },
+    []
+  );
 
-  // ===================================================================
-  // Number inputs → crop
-  // ===================================================================
-  const handleInputChange = useCallback((field: keyof NaturalCrop, val: string) => {
-    const num = Math.max(0, parseInt(val) || 0);
-    setNaturalCrop((prev) => {
-      const next = clampNatural({ ...prev, [field]: num }, imageSize.width, imageSize.height);
-      const img = imgRef.current;
-      if (img) {
-        fromInputsRef.current = true;
-        setPixelCrop(naturalToPixel(next, img));
-        requestAnimationFrame(() => { fromInputsRef.current = false; });
-      }
-      return next;
-    });
-  }, [imageSize]);
+  const handleInputChange = useCallback(
+    (field: keyof NaturalCrop, val: string) => {
+      const num = Math.max(0, parseInt(val) || 0);
+      setNaturalCrop((prev) => {
+        const next = clampNatural(
+          { ...prev, [field]: num },
+          imageSize.width,
+          imageSize.height
+        );
+        const img = imgRef.current;
+        if (img) {
+          fromInputsRef.current = true;
+          setPixelCrop(naturalToPixel(next, img));
+          requestAnimationFrame(() => {
+            fromInputsRef.current = false;
+          });
+        }
+        return next;
+      });
+    },
+    [imageSize]
+  );
 
-  // ===================================================================
-  // Aspect ratio
-  // ===================================================================
   const handleAspect = useCallback((a: number | undefined) => {
     setAspect(a);
     const img = imgRef.current;
@@ -231,26 +254,35 @@ export default function ImageCrop() {
     }
   }, []);
 
-  // ===================================================================
-  // Zoom — state only, DOM resize handled by onImageLoad
-  // ===================================================================
-  const zoomIn = useCallback(() => setScale((s) => Math.min(SCALE_MAX, Math.round((s + SCALE_STEP) * 100) / 100)), []);
-  const zoomOut = useCallback(() => setScale((s) => Math.max(SCALE_MIN, Math.round((s - SCALE_STEP) * 100) / 100)), []);
+  const zoomIn = useCallback(
+    () =>
+      setScale((s) =>
+        Math.min(SCALE_MAX, Math.round((s + SCALE_STEP) * 100) / 100)
+      ),
+    []
+  );
+  const zoomOut = useCallback(
+    () =>
+      setScale((s) =>
+        Math.max(SCALE_MIN, Math.round((s - SCALE_STEP) * 100) / 100)
+      ),
+    []
+  );
   const resetZoom = useCallback(() => setScale(1), []);
 
-  // ===================================================================
-  // Global wheel & pinch — ALWAYS bound, works in normal + fullscreen
-  // ===================================================================
-  const handleWheel = useCallback((e: WheelEvent) => {
-    // Only zoom if crop zone or fullscreen container is the active area
-    const activeEl = cropContainerRef.current;
-    const fsEl = fullscreenContainerRef.current;
-    const target = e.target as HTMLElement;
-    const inCropZone = activeEl?.contains(target) || fsEl?.contains(target);
-    if (!inCropZone) return;
-    e.preventDefault();
-    if (e.deltaY < 0) zoomIn(); else zoomOut();
-  }, [zoomIn, zoomOut]);
+  const handleWheel = useCallback(
+    (e: WheelEvent) => {
+      const activeEl = cropContainerRef.current;
+      const fsEl = fullscreenContainerRef.current;
+      const target = e.target as HTMLElement;
+      const inCropZone = activeEl?.contains(target) || fsEl?.contains(target);
+      if (!inCropZone) return;
+      e.preventDefault();
+      if (e.deltaY < 0) zoomIn();
+      else zoomOut();
+    },
+    [zoomIn, zoomOut]
+  );
 
   const getDist = (t: TouchList) => {
     const dx = t[0].clientX - t[1].clientX;
@@ -260,7 +292,10 @@ export default function ImageCrop() {
 
   const onTouchStart = useCallback((e: TouchEvent) => {
     if (e.touches.length === 2) {
-      pinchBaseRef.current = { dist: getDist(e.touches), scale: scaleRef.current };
+      pinchBaseRef.current = {
+        dist: getDist(e.touches),
+        scale: scaleRef.current,
+      };
     }
   }, []);
 
@@ -268,13 +303,20 @@ export default function ImageCrop() {
     if (e.touches.length !== 2 || !pinchBaseRef.current) return;
     const ratio = getDist(e.touches) / pinchBaseRef.current.dist;
     setScale(
-      Math.max(SCALE_MIN, Math.min(SCALE_MAX, Math.round(pinchBaseRef.current.scale * ratio * 100) / 100)),
+      Math.max(
+        SCALE_MIN,
+        Math.min(
+          SCALE_MAX,
+          Math.round(pinchBaseRef.current.scale * ratio * 100) / 100
+        )
+      )
     );
   }, []);
 
-  const onTouchEnd = useCallback(() => { pinchBaseRef.current = null; }, []);
+  const onTouchEnd = useCallback(() => {
+    pinchBaseRef.current = null;
+  }, []);
 
-  // ★ Single global listener — covers both normal and fullscreen
   useEffect(() => {
     if (!file) return;
     const onWheel = handleWheel;
@@ -290,12 +332,11 @@ export default function ImageCrop() {
     };
   }, [file, handleWheel, onTouchStart, onTouchMove, onTouchEnd]);
 
-  // ===================================================================
-  // Fullscreen
-  // ===================================================================
   useEffect(() => {
     if (!isFullscreen) return;
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsFullscreen(false); };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
     window.addEventListener('keydown', onEsc);
     document.body.style.overflow = 'hidden';
     return () => {
@@ -304,9 +345,6 @@ export default function ImageCrop() {
     };
   }, [isFullscreen]);
 
-  // ===================================================================
-  // Actions
-  // ===================================================================
   const doCrop = useCallback(() => {
     if (!preview) return;
     const img = new Image();
@@ -316,44 +354,70 @@ export default function ImageCrop() {
       c.height = naturalCrop.height;
       const ctx = c.getContext('2d');
       if (!ctx) return;
-      ctx.drawImage(img, naturalCrop.x, naturalCrop.y, naturalCrop.width, naturalCrop.height, 0, 0, naturalCrop.width, naturalCrop.height);
+      ctx.drawImage(
+        img,
+        naturalCrop.x,
+        naturalCrop.y,
+        naturalCrop.width,
+        naturalCrop.height,
+        0,
+        0,
+        naturalCrop.width,
+        naturalCrop.height
+      );
       setCropped(c.toDataURL(contentType || 'image/png'));
     };
     img.src = preview;
   }, [preview, naturalCrop, contentType]);
 
   const handleReset = useCallback(() => {
-    setFile(null); setPreview(''); setCropped('');
-    setPixelCrop(undefined); setNaturalCrop({ x: 0, y: 0, width: 0, height: 0 });
-    setAspect(undefined); setScale(1); setIsFullscreen(false);
+    setFile(null);
+    setPreview('');
+    setCropped('');
+    setPixelCrop(undefined);
+    setNaturalCrop({ x: 0, y: 0, width: 0, height: 0 });
+    setAspect(undefined);
+    setScale(1);
+    setIsFullscreen(false);
     initialisedRef.current = false;
     imgRef.current = null;
   }, []);
 
   const handleDownload = useCallback(() => {
     if (!cropped || !file) return;
-    const ext = contentType === 'image/jpeg' ? '.jpg' : contentType === 'image/webp' ? '.webp' : '.png';
+    const ext =
+      contentType === 'image/jpeg'
+        ? '.jpg'
+        : contentType === 'image/webp'
+          ? '.webp'
+          : '.png';
     const a = document.createElement('a');
     a.href = cropped;
     a.download = `cropped_${file.name.replace(/\.[^.]+$/, '')}${ext}`;
     a.click();
   }, [cropped, file, contentType]);
 
-  // ===================================================================
-  // Clean up fromNaturalRef after React committed
-  // ===================================================================
   useEffect(() => {
     if (fromNaturalRef.current) {
       fromNaturalRef.current = false;
     }
   });
 
-  // ===================================================================
-  // Shared crop zone (used in both normal + fullscreen)
-  // ===================================================================
+  // 裁剪区挂载 native-cursor，确保拖拽选区与手柄不与自定义硬件光标冲突
   const cropZone = (containerClassName: string) => (
-    <div ref={cropContainerRef} className={containerClassName}>
-      <ReactCrop crop={pixelCrop} aspect={aspect} onChange={onCropChange} minWidth={10} minHeight={10} ruleOfThirds>
+    <div
+      ref={cropContainerRef}
+      className={`native-cursor ${containerClassName}`}
+      data-native-cursor="true"
+    >
+      <ReactCrop
+        crop={pixelCrop}
+        aspect={aspect}
+        onChange={onCropChange}
+        minWidth={10}
+        minHeight={10}
+        ruleOfThirds
+      >
         <img
           ref={imgRef}
           src={preview}
@@ -366,62 +430,134 @@ export default function ImageCrop() {
     </div>
   );
 
-  // ===================================================================
-  // Fullscreen bars + overlay
-  // ===================================================================
+  // 全屏裁剪遮罩层（双主题玻璃顶底栏）
   const fsOverlay = isFullscreen && file && (
-    <div ref={fullscreenContainerRef} className="fixed inset-0 z-50 flex flex-col bg-[#0a0a1a]">
-      {/* top bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-black/60 backdrop-blur shrink-0 border-b border-white/10">
-        <button onClick={() => setIsFullscreen(false)} className="flex items-center gap-1 text-white/60 hover:text-white transition-colors text-sm">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
+    <div
+      ref={fullscreenContainerRef}
+      className="fixed inset-0 z-[100] flex flex-col"
+      style={{
+        backgroundColor: 'var(--home-bg)',
+        color: 'var(--home-text-primary)',
+      }}
+    >
+      <div
+        className="flex items-center justify-between gap-2 px-4 py-2.5 shrink-0 border-b backdrop-blur-xl"
+        style={{
+          background: 'var(--home-glass-bg)',
+          borderColor: 'var(--home-divider)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setIsFullscreen(false)}
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer"
+          style={{
+            backgroundColor: 'var(--home-input-bg)',
+            border: '1px solid var(--home-border-subtle)',
+            color: 'var(--home-text-primary)',
+          }}
+        >
+          <ChevronLeft className="w-4 h-4" />
           退出全屏
         </button>
-        <span className="text-white/50 text-sm">{imageSize.width}×{imageSize.height} · 选区 {naturalCrop.width}×{naturalCrop.height}</span>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center">
+        <span
+          className="text-xs sm:text-sm font-mono tabular-nums truncate"
+          style={{ color: 'var(--home-text-secondary)' }}
+        >
+          {imageSize.width}×{imageSize.height} · 选区 {naturalCrop.width}×
+          {naturalCrop.height}
+        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="site-focus-shell flex items-center rounded-lg px-2 py-1"
+            style={{
+              backgroundColor: 'var(--home-input-bg)',
+              border: '1px solid var(--home-border-subtle)',
+            }}
+          >
             <input
               type="number"
               value={Math.round(scale * 100)}
               onChange={(e) => {
                 const v = parseInt(e.target.value) || 100;
-                setScale(Math.max(SCALE_MIN * 100, Math.min(SCALE_MAX * 100, v)) / 100);
+                setScale(
+                  Math.max(SCALE_MIN * 100, Math.min(SCALE_MAX * 100, v)) / 100
+                );
               }}
-              className="w-14 text-xs text-center bg-white/10 border border-white/20 rounded px-1.5 py-0.5 text-white focus:border-[#fb6400] focus:outline-none transition-colors"
+              className="site-focus-inner w-12 text-xs text-center bg-transparent font-mono"
+              style={{ color: 'var(--home-text-primary)' }}
               min={Math.round(SCALE_MIN * 100)}
               max={Math.round(SCALE_MAX * 100)}
               step={5}
             />
-            <span className="text-xs text-white/30 ml-0.5">%</span>
+            <span
+              className="text-xs ml-0.5"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              %
+            </span>
           </div>
           {scale !== 1 && (
-            <button onClick={resetZoom} className="text-xs text-[#fb6400] hover:text-[#ff8c00] transition-colors">重置缩放</button>
+            <button
+              type="button"
+              onClick={resetZoom}
+              className="text-xs font-medium cursor-pointer"
+              style={{ color: 'var(--home-accent-ink)' }}
+            >
+              重置缩放
+            </button>
           )}
         </div>
       </div>
-      {/* crop zone */}
-      {cropZone('flex-1 overflow-auto bg-[#0a0a1a]')}
-      {/* bottom bar */}
-      <div className="shrink-0 bg-black/60 backdrop-blur border-t border-white/10 px-4 py-2">
-        <div className="flex items-center gap-3 justify-center flex-wrap">
-          <div className="flex gap-1.5">
-            {ASPECT_PRESETS.map((p) => (
-              <button key={p.label} onClick={() => handleAspect(p.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  aspect === p.value
-                    ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white'
-                    : 'bg-white/5 text-white/50 border border-white/10 hover:bg-white/10'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
+
+      {cropZone('flex-1 overflow-auto p-4')}
+
+      <div
+        className="shrink-0 backdrop-blur-xl border-t px-4 py-2.5 safe-area-bottom"
+        style={{
+          background: 'var(--home-glass-bg)',
+          borderColor: 'var(--home-divider)',
+        }}
+      >
+        <div className="flex items-center gap-2.5 justify-center flex-wrap">
+          <div className="flex gap-1.5 flex-wrap justify-center">
+            {ASPECT_PRESETS.map((p) => {
+              const active = aspect === p.value;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handleAspect(p.value)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                        }
+                      : {
+                          backgroundColor: 'var(--home-input-bg)',
+                          color: 'var(--home-text-primary)',
+                          border: '1px solid var(--home-border-subtle)',
+                        }
+                  }
+                >
+                  {p.label}
+                </button>
+              );
+            })}
           </div>
           <button
-            onClick={() => { doCrop(); setIsFullscreen(false); }}
-            className="bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white px-4 py-1.5 rounded-lg text-sm font-medium active:shadow-lg active:shadow-orange-500/30 active:scale-[0.97]"
+            type="button"
+            onClick={() => {
+              doCrop();
+              setIsFullscreen(false);
+            }}
+            className="px-4 py-1.5 rounded-xl text-sm font-bold active:scale-[0.97] cursor-pointer"
+            style={{
+              backgroundColor: 'var(--home-btn-primary-bg)',
+              color: 'var(--home-btn-primary-fg)',
+            }}
           >
             裁剪
           </button>
@@ -430,116 +566,203 @@ export default function ImageCrop() {
     </div>
   );
 
-  // ===================================================================
-  // Normal header
-  // ===================================================================
-  const normalHeader = (
-    <header className="fixed top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-      <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-        <BackButton category="image" />
-        <div className="flex items-center space-x-3">
-          <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-          <h1 className="text-lg font-semibold text-white">图片裁剪</h1>
-        </div>
-        <FullscreenButton className="ml-auto" />
-      </div>
-    </header>
-  );
-
-  // ===================================================================
-  // RENDER
-  // ===================================================================
   return (
-    <div className="min-h-screen relative z-10">
-      {shown && normalHeader}
+    <>
       {fsOverlay}
-
-      {/* Normal content */}
       {shown && (
-        <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
+        <ToolShell
+          title="图片裁剪"
+          toolId="image-crop"
+          category="image"
+          maxWidth="4xl"
+          icon={
+            <Crop
+              className="w-4 h-4"
+              style={{ color: 'var(--home-accent-ink)' }}
+              strokeWidth={2.1}
+            />
+          }
+        >
           <div className="animate-fade-in">
             {/* ① Upload */}
             <div
-              className={`glass-card p-8 cursor-pointer transition-all duration-300 ${isDragging ? 'border-[#fb6400] bg-[#fb6400]/10' : 'hover:border-white/20'}`}
+              className="glass-card p-6 sm:p-8 cursor-pointer transition-all duration-200"
+              style={
+                isDragging
+                  ? {
+                      borderColor: 'var(--home-accent)',
+                      backgroundColor: 'var(--home-tag-bg)',
+                    }
+                  : undefined
+              }
               onClick={() => fileInputRef.current?.click()}
               {...dropProps}
             >
-              <input ref={fileInputRef} type="file" accept="image/*" onChange={(e) => {
-                const f = e.target.files?.[0]; if (f) processFile(f);
-              }} className="hidden" />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) processFile(f);
+                }}
+                className="hidden"
+              />
               {preview ? (
                 <div className="text-center">
-                  <img src={preview} alt="原图" className="max-h-48 mx-auto rounded-xl" />
-                  <p className="text-sm text-white/50 mt-2">{file?.name} · {imageSize.width} × {imageSize.height} 像素</p>
+                  <img
+                    src={preview}
+                    alt="原图"
+                    className="max-h-48 mx-auto rounded-xl shadow-lg"
+                  />
+                  <p
+                    className="text-sm mt-2.5"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    {file?.name} · {imageSize.width} × {imageSize.height} 像素
+                  </p>
                 </div>
               ) : (
-                <div className="py-12 text-center">
-                  <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                    <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
+                <div className="py-10 sm:py-12 text-center">
+                  <div
+                    className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+                    style={{
+                      background: 'var(--home-icon-bg)',
+                      border: '1px solid var(--home-icon-border)',
+                      color: 'var(--home-accent-ink)',
+                    }}
+                  >
+                    <Upload className="w-7 h-7" strokeWidth={1.8} />
                   </div>
-                  <p className="text-white/70 font-medium mb-1">点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴</p>
-                  <p className="text-sm text-white/40">支持 JPG、PNG、WebP 格式</p>
+                  <p
+                    className="font-semibold mb-1.5"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴
+                  </p>
+                  <p
+                    className="text-sm"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    支持 JPG、PNG、WebP 格式
+                  </p>
                 </div>
               )}
             </div>
 
-            {error && <p className="text-center text-sm text-red-400 mt-3">{error}</p>}
+            {error && (
+              <div className="mt-4">
+                <ErrorBanner message={error} onDismiss={() => setError('')} />
+              </div>
+            )}
 
             {/* ② Controls */}
             {file && (
-              <div className="mt-6 glass-card p-6 animate-slide-up">
-                <div className="flex gap-2 mb-4 flex-wrap">
-                  {ASPECT_PRESETS.map((p) => (
-                    <button key={p.label} onClick={() => handleAspect(p.value)}
-                      className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                        aspect === p.value
-                          ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/30'
-                          : 'bg-white/5 text-white/60 border border-white/10 hover:bg-white/10'
-                      }`}
-                    >{p.label}</button>
-                  ))}
+              <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+                <div className="flex gap-2 mb-5 flex-wrap">
+                  {ASPECT_PRESETS.map((p) => {
+                    const active = aspect === p.value;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => handleAspect(p.value)}
+                        className="px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--home-btn-primary-bg)',
+                                color: 'var(--home-btn-primary-fg)',
+                              }
+                            : {
+                                backgroundColor: 'var(--home-input-bg)',
+                                color: 'var(--home-text-primary)',
+                                border: '1px solid var(--home-border-subtle)',
+                              }
+                        }
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-sm font-medium text-white/70">裁剪参数</span>
-                  <span className="text-sm text-white/50">{naturalCrop.width} × {naturalCrop.height} 像素</span>
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    裁剪参数
+                  </span>
+                  <span
+                    className="text-sm font-mono tabular-nums"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    {naturalCrop.width} × {naturalCrop.height} 像素
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 mb-6">
-                  {([
-                    ['X 坐标', naturalCrop.x, 0, imageSize.width],
-                    ['Y 坐标', naturalCrop.y, 0, imageSize.height],
-                    ['宽度', naturalCrop.width, 1, imageSize.width],
-                    ['高度', naturalCrop.height, 1, imageSize.height],
-                  ] as const).map(([label, value, min, max]) => (
+                  {(
+                    [
+                      ['X 坐标', 'x', naturalCrop.x, 0, imageSize.width],
+                      ['Y 坐标', 'y', naturalCrop.y, 0, imageSize.height],
+                      ['宽度', 'width', naturalCrop.width, 1, imageSize.width],
+                      ['高度', 'height', naturalCrop.height, 1, imageSize.height],
+                    ] as const
+                  ).map(([label, field, value, min, max]) => (
                     <div key={label}>
-                      <label className="block text-sm text-white/50 mb-1">{label}</label>
-                      <input
-                        type="number"
-                        value={value}
-                        onChange={(e) => handleInputChange(
-                          label === 'X 坐标' ? 'x' : label === 'Y 坐标' ? 'y' : label === '宽度' ? 'width' : 'height',
-                          e.target.value,
-                        )}
-                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:border-[#fb6400] focus:outline-none transition-colors"
-                        min={min}
-                        max={max}
-                      />
+                      <label
+                        className="block text-xs font-medium mb-1.5"
+                        style={{ color: 'var(--home-text-secondary)' }}
+                      >
+                        {label}
+                      </label>
+                      <div
+                        className="site-focus-shell rounded-xl px-3.5 py-2"
+                        style={{
+                          backgroundColor: 'var(--home-input-bg)',
+                          border: '1px solid var(--home-border-subtle)',
+                        }}
+                      >
+                        <input
+                          type="number"
+                          value={value}
+                          onChange={(e) =>
+                            handleInputChange(field, e.target.value)
+                          }
+                          className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                          style={{ color: 'var(--home-text-primary)' }}
+                          min={min}
+                          max={max}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex space-x-3">
-                  {/* ★ Plain button — no transition, no animation, just static */}
+                <div className="flex gap-3">
                   <button
+                    type="button"
                     onClick={doCrop}
-                    className="flex-1 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl font-medium active:shadow-lg active:shadow-orange-500/30 active:scale-[0.98]"
+                    className="flex-1 py-3 rounded-xl text-sm font-bold active:scale-[0.98] cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--home-btn-primary-bg)',
+                      color: 'var(--home-btn-primary-fg)',
+                    }}
                   >
                     开始裁剪
                   </button>
-                  <button onClick={handleReset} className="px-6 py-3 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/70">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="px-6 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                      color: 'var(--home-text-primary)',
+                    }}
+                  >
                     重置
                   </button>
                 </div>
@@ -548,66 +771,137 @@ export default function ImageCrop() {
 
             {/* ③ Crop Zone */}
             {file && (
-              <div className="mt-6 glass-card p-4 animate-slide-up">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-medium text-white/70">拖拽选区 · 滚轮缩放</span>
+              <div className="mt-6 glass-card p-4 sm:p-5 animate-slide-up">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    拖拽选区 · 滚轮缩放
+                  </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-white/50">原始: {imageSize.width} × {imageSize.height}</span>
-                    <div className="flex items-center">
+                    <span
+                      className="text-xs sm:text-sm font-mono"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      原始: {imageSize.width} × {imageSize.height}
+                    </span>
+                    <div
+                      className="site-focus-shell flex items-center rounded-lg px-2 py-0.5"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                      }}
+                    >
                       <input
                         type="number"
                         value={Math.round(scale * 100)}
                         onChange={(e) => {
                           const v = parseInt(e.target.value) || 100;
-                          setScale(Math.max(SCALE_MIN * 100, Math.min(SCALE_MAX * 100, v)) / 100);
+                          setScale(
+                            Math.max(
+                              SCALE_MIN * 100,
+                              Math.min(SCALE_MAX * 100, v)
+                            ) / 100
+                          );
                         }}
-                        className="w-14 text-xs text-center bg-white/10 border border-white/20 rounded px-1.5 py-0.5 text-white focus:border-[#fb6400] focus:outline-none transition-colors"
+                        className="site-focus-inner w-12 text-xs text-center bg-transparent font-mono"
+                        style={{ color: 'var(--home-text-primary)' }}
                         min={Math.round(SCALE_MIN * 100)}
                         max={Math.round(SCALE_MAX * 100)}
                         step={5}
                       />
-                      <span className="text-xs text-white/30 ml-0.5">%</span>
+                      <span
+                        className="text-xs ml-0.5"
+                        style={{ color: 'var(--home-text-secondary)' }}
+                      >
+                        %
+                      </span>
                     </div>
                     {scale !== 1 && (
-                      <button onClick={resetZoom} className="text-xs text-[#fb6400] hover:text-[#ff8c00] transition-colors">⟲</button>
+                      <button
+                        type="button"
+                        onClick={resetZoom}
+                        aria-label="重置缩放"
+                        title="重置缩放"
+                        className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--home-tag-bg)',
+                          color: 'var(--home-accent-ink)',
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                    <button onClick={() => setIsFullscreen(true)} className="text-xs text-white/40 hover:text-[#fb6400] transition-colors ml-1" title="全屏裁剪">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                      </svg>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullscreen(true)}
+                      aria-label="全屏裁剪"
+                      title="全屏裁剪"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                        color: 'var(--home-text-primary)',
+                      }}
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
-                {cropZone('overflow-auto max-h-[55vh]')}
+                {cropZone('overflow-auto max-h-[55vh] rounded-xl')}
               </div>
             )}
 
             {/* ④ Result */}
             {cropped && (
-              <div className="mt-6 glass-card p-6 animate-slide-up">
+              <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-6 h-6 bg-green-500/20 rounded-full flex items-center justify-center">
-                      <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-6 h-6 rounded-full flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                        color: '#059669',
+                      }}
+                    >
+                      <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
                     </div>
-                    <span className="font-medium text-white">裁剪完成</span>
+                    <span
+                      className="font-semibold"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      裁剪完成
+                    </span>
                   </div>
-                  <span className="text-sm text-white/50">{naturalCrop.width} × {naturalCrop.height} 像素</span>
+                  <span
+                    className="text-sm font-mono tabular-nums"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    {naturalCrop.width} × {naturalCrop.height} 像素
+                  </span>
                 </div>
-                <img src={cropped} alt="裁剪后" className="max-h-64 mx-auto rounded-xl shadow-2xl mb-6" />
+                <img
+                  src={cropped}
+                  alt="裁剪后"
+                  className="max-h-64 mx-auto rounded-xl shadow-lg mb-6"
+                />
                 <button
+                  type="button"
                   onClick={handleDownload}
-                  className="w-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl font-medium active:shadow-lg active:shadow-orange-500/30 active:scale-[0.98]"
+                  className="w-full py-3 rounded-xl text-sm font-bold active:scale-[0.98] cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-btn-primary-bg)',
+                    color: 'var(--home-btn-primary-fg)',
+                  }}
                 >
                   下载裁剪图片
                 </button>
               </div>
             )}
           </div>
-        </main>
+        </ToolShell>
       )}
-    </div>
+    </>
   );
 }

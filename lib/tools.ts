@@ -20,7 +20,6 @@ export const categories = [
   { id: 'life', name: '生活工具', icon: '🎯' },
   { id: 'entertainment', name: '娱乐工具', icon: '🎮' },
   { id: 'website', name: '网站工具', icon: '🌐' },
-  { id: 'software', name: '软件工具', icon: '💿' },
 ];
 
 export const tools: Tool[] = [
@@ -345,27 +344,6 @@ export const tools: Tool[] = [
     tags: ['硬件', '检测', '工具箱', 'diy', '装机', '图吧', 'cpu', 'gpu'],
     keywords: ['电脑检测', '硬件检测', '显卡检测', 'cpu检测', '跑分', '温度监控', '鲁大师替代'],
   },
-  // ===== 软件工具 =====
-  {
-    id: 'desktop-cleaner',
-    name: 'AI智能桌面整理大师',
-    description: 'AI驱动的桌面图标整理工具，一键优化桌面布局',
-    icon: '🧹',
-    category: 'software',
-    path: '/tools/desktop-cleaner',
-    tags: ['桌面', '整理', '清理', '图标', '优化', 'AI'],
-    keywords: ['桌面整理', '图标整理', '桌面清理', '桌面优化', '桌面图标', '桌面美化'],
-  },
-  {
-    id: 'smart-danmu',
-    name: '智能弹幕',
-    description: '桌面弹幕助手，AI生成弹幕，让桌面不再孤单',
-    icon: '💬',
-    category: 'software',
-    path: '/tools/smart-danmu',
-    tags: ['弹幕', '桌面', 'AI', '陪伴', '直播'],
-    keywords: ['桌面弹幕', '弹幕助手', 'AI弹幕', '直播弹幕', '桌面陪伴', '弹幕软件'],
-  },
   // ===== 开发工具 =====
   {
     id: 'online-compiler',
@@ -608,17 +586,6 @@ export const tools: Tool[] = [
     externalUrl: 'https://humanbenchmark.com/',
     tags: ['测试', '反应力', '记忆', '大脑', '认知', '练习', '脑力'],
     keywords: ['反应速度测试', '记忆力测试', '脑力训练', '认知测试', 'sequence memory', 'number memory', 'typing speed', 'chimp test'],
-  },
-  {
-    id: 'valorant-sens',
-    name: 'VALORANT 灵敏度生成器',
-    description: '基于鼠标 DPI 与瞄准测试，生成专属你的无畏契约灵敏度',
-    icon: '🔫',
-    category: 'website',
-    path: '/tools/site/valorant-sens',
-    externalUrl: 'https://c53f88f0d7d146348e6aeaade94c29ff.app.workbuddy.link',
-    tags: ['valorant', '灵敏度', '无畏契约', '游戏', '瞄准', 'edpi', '射击'],
-    keywords: ['无畏契约灵敏度', 'valorant灵敏度', 'edpi计算', '灵敏度生成', '瞄准测试', 'fps灵敏度', '灵敏度转换'],
   },
   {
     id: 'steamshare',

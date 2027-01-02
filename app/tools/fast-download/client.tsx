@@ -2,8 +2,8 @@
 import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
 import {
   saveDownloadState,
   getDownloadState,
@@ -1209,517 +1209,560 @@ WshShell.Run "cmd /c aria2c --enable-rpc --rpc-listen-port=${aria2Port} --rpc-al
   const progress = totalSize > 0 ? (totalLoaded / totalSize) * 100 : 0;
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="life" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">高速下载</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
+    <ToolShell title="高速下载" toolId="fast-download" category="life" maxWidth="2xl">
+      <div className="text-center mb-8 animate-fade-in">
+        <div className="text-4xl mb-3">⚡</div>
+        <h2 className="text-2xl font-bold text-[var(--home-text-primary)] mb-2">高速下载</h2>
+        <p className="text-[var(--home-text-secondary)] text-sm">自动测速选最优线程，断点续传不丢进度</p>
+      </div>
 
-      <main className="max-w-2xl mx-auto px-6 pt-24 pb-16">
-        <div className="text-center mb-8 animate-fade-in">
-          <div className="text-4xl mb-3">⚡</div>
-          <h2 className="text-2xl font-bold text-white mb-2">高速下载</h2>
-          <p className="text-white/40 text-sm">自动测速选最优线程，断点续传不丢进度</p>
-        </div>
+      {/* 输入区域 */}
+      <div className="glass-card p-6 mb-6 animate-fade-in">
+        <h3 className="text-base font-semibold text-[var(--home-text-primary)] mb-1">粘贴下载链接</h3>
+        <p className="text-sm text-[var(--home-text-secondary)] mb-4">支持 HTTP/HTTPS 直链下载地址</p>
 
-        {/* 输入区域 */}
-        <div className="glass-card p-6 mb-6 animate-fade-in">
-          <h3 className="text-base font-semibold text-white mb-1">粘贴下载链接</h3>
-          <p className="text-sm text-white/40 mb-4">支持 HTTP/HTTPS 直链下载地址</p>
-
-          <div className="flex gap-2">
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                value={url}
-                onChange={(e) => handleUrlChange(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && !probing && handleProbe()}
-                placeholder="粘贴下载链接..."
-                className="w-full px-4 py-3 pr-20 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
-              />
-              <button
-                onClick={async () => {
-                  try {
-                    if (navigator.clipboard && navigator.clipboard.readText) {
-                      const text = await navigator.clipboard.readText();
-                      handleUrlChange(text);
-                    } else {
-                      // HTTP 环境下 clipboard API 不可用，提示用户手动粘贴
-                      alert('请使用 Ctrl+V 粘贴链接');
-                    }
-                  } catch {
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex-1 relative site-focus-shell rounded-xl bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
+            <input
+              type="text"
+              value={url}
+              onChange={(e) => handleUrlChange(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && !probing && handleProbe()}
+              placeholder="粘贴下载链接..."
+              className="site-focus-inner w-full px-4 py-3 pr-20 bg-transparent rounded-xl text-[var(--home-text-primary)] text-base sm:text-sm placeholder:text-[var(--home-text-secondary)]/70"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  if (navigator.clipboard && navigator.clipboard.readText) {
+                    const text = await navigator.clipboard.readText();
+                    handleUrlChange(text);
+                  } else {
+                    // HTTP 环境下 clipboard API 不可用，提示用户手动粘贴
                     alert('请使用 Ctrl+V 粘贴链接');
                   }
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 text-xs text-white/40 hover:text-[#fb6400] bg-white/5 rounded-lg transition-colors"
-              >
-                粘贴
-              </button>
-            </div>
-            <button
-              onClick={handleProbe}
-              disabled={probing || !url.trim()}
-              className="px-6 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white font-medium rounded-xl shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                } catch {
+                  alert('请使用 Ctrl+V 粘贴链接');
+                }
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 text-xs text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] bg-[var(--home-chip-muted-bg)] border border-[var(--home-border-subtle)] rounded-lg transition-colors cursor-pointer"
             >
-              {probing ? '检测中...' : '检测'}
+              粘贴
             </button>
           </div>
+          <button
+            type="button"
+            onClick={handleProbe}
+            disabled={probing || !url.trim()}
+            className="px-6 py-3 bg-[var(--home-btn-primary-bg)] text-[var(--home-btn-primary-fg)] font-medium rounded-xl shadow-sm hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+          >
+            {probing ? '检测中...' : '检测'}
+          </button>
+        </div>
 
-          {error && (
-            <div className="mt-4 bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-sm text-red-400">
-              {error}
-            </div>
-          )}
-          {success && (
-            <div className="mt-4 bg-green-500/10 border border-green-500/20 rounded-xl p-4 text-sm text-green-400">
-              {success}
-            </div>
-          )}
+        {error && (
+          <div className="mt-4">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
+          </div>
+        )}
+        {success && (
+          <div className="mt-4 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-4 text-sm text-[var(--home-tag-ink)]">
+            {success}
+          </div>
+        )}
 
-          {/* aria2 下载进度 */}
-          {aria2DlGid && aria2DlProgress2.status !== '' && (
-            <div className="mt-4 bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 text-sm">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-blue-400 font-medium">
-                  {aria2DlProgress2.status === 'complete' ? '下载完成' :
-                   aria2DlProgress2.status === 'error' ? '下载出错' :
-                   aria2DlProgress2.status === 'paused' ? '已暂停' :
-                   aria2DlProgress2.status === 'waiting' ? '等待中' : '下载中'}
-                </span>
-                {aria2DlProgress2.speed > 0 && (
-                  <span className="text-blue-300">{formatSpeed(aria2DlProgress2.speed)}</span>
-                )}
-              </div>
-              {aria2DlProgress2.total > 0 && (
-                <>
-                  <div className="w-full bg-white/10 rounded-full h-2 mb-2">
-                    <div
-                      className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${(aria2DlProgress2.loaded / aria2DlProgress2.total * 100).toFixed(1)}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-xs text-white/40">
-                    <span>{formatSize(aria2DlProgress2.loaded)} / {formatSize(aria2DlProgress2.total)}</span>
-                    <span>{(aria2DlProgress2.loaded / aria2DlProgress2.total * 100).toFixed(1)}%</span>
-                  </div>
-                </>
-              )}
-              {aria2DlDir && (
-                <div className="mt-2 text-xs text-white/30">
-                  保存到: {aria2DlDir}\{probeResult?.fileName || ''}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 下载通道状态 */}
-          <div className="mt-4 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${aria2Status === 'ok' ? 'bg-green-400' : 'bg-white/20'}`} />
-              <span className="text-white/40">
-                {aria2Status === 'ok' ? `aria2 已连接` : aria2Status === 'error' ? 'aria2 未检测到' : '检测中...'}
+        {/* aria2 下载进度 */}
+        {aria2DlGid && aria2DlProgress2.status !== '' && (
+          <div className="mt-4 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-4 text-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[var(--home-accent-ink)] font-medium">
+                {aria2DlProgress2.status === 'complete' ? '下载完成' :
+                 aria2DlProgress2.status === 'error' ? '下载出错' :
+                 aria2DlProgress2.status === 'paused' ? '已暂停' :
+                 aria2DlProgress2.status === 'waiting' ? '等待中' : '下载中'}
               </span>
-              <button
-                onClick={() => setShowAria2Intro(!showAria2Intro)}
-                className="text-white/20 hover:text-[#fb6400] transition-colors underline"
-              >
-                介绍
-              </button>
+              {aria2DlProgress2.speed > 0 && (
+                <span className="text-[var(--home-text-primary)] font-mono">{formatSpeed(aria2DlProgress2.speed)}</span>
+              )}
             </div>
+            {aria2DlProgress2.total > 0 && (
+              <>
+                <div className="w-full bg-[var(--home-chip-muted-bg)] rounded-full h-2 mb-2 overflow-hidden">
+                  <div
+                    className="bg-[var(--home-accent)] h-2 rounded-full transition-all duration-300"
+                    style={{ width: `${(aria2DlProgress2.loaded / aria2DlProgress2.total * 100).toFixed(1)}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-xs text-[var(--home-text-secondary)]">
+                  <span>{formatSize(aria2DlProgress2.loaded)} / {formatSize(aria2DlProgress2.total)}</span>
+                  <span>{(aria2DlProgress2.loaded / aria2DlProgress2.total * 100).toFixed(1)}%</span>
+                </div>
+              </>
+            )}
+            {aria2DlDir && (
+              <div className="mt-2 text-xs text-[var(--home-text-secondary)] break-all">
+                保存到: {aria2DlDir}\{probeResult?.fileName || ''}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 下载通道状态 */}
+        <div className="mt-4 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2">
+            <div
+              className="w-2 h-2 rounded-full"
+              style={{
+                backgroundColor: aria2Status === 'ok' ? 'var(--home-accent)' : 'var(--home-border-strong)',
+              }}
+            />
+            <span className="text-[var(--home-text-secondary)]">
+              {aria2Status === 'ok' ? 'aria2 已连接' : aria2Status === 'error' ? 'aria2 未检测到' : '检测中...'}
+            </span>
             <button
-              onClick={() => setShowSettings(!showSettings)}
-              className="text-white/30 hover:text-[#fb6400] transition-colors"
+              type="button"
+              onClick={() => setShowAria2Intro(!showAria2Intro)}
+              className="text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors underline cursor-pointer"
             >
-              {showSettings ? '收起设置' : '进行配置'}
+              介绍
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowSettings(!showSettings)}
+            className="text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors cursor-pointer"
+          >
+            {showSettings ? '收起设置' : '进行配置'}
+          </button>
+        </div>
 
-          {/* aria2 介绍面板 */}
-          {showAria2Intro && (
-            <div className="mt-3 bg-[#fb6400]/5 border border-[#fb6400]/10 rounded-xl p-4 animate-slide-up">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[#fb6400] text-xs font-medium">什么是 aria2？</span>
-                <button onClick={() => setShowAria2Intro(false)} className="text-white/20 hover:text-white/50 text-xs">收起</button>
-              </div>
-              <div className="space-y-2 text-[11px] text-white/50 leading-relaxed">
-                <p>aria2 是一款开源免费的命令行下载工具，支持 HTTP/HTTPS/FTP/BT/磁力链等多种协议，是目前最强大的下载加速方案。</p>
-                <div className="grid grid-cols-2 gap-2 mt-2">
-                  <div className="bg-white/5 rounded-lg p-2">
-                    <p className="text-green-400 text-[10px] font-medium mb-1">核心优势</p>
-                    <ul className="space-y-0.5 text-[10px] text-white/40">
-                      <li>• 本地多线程直连，跑满带宽</li>
-                      <li>• 支持断点续传</li>
-                      <li>• 支持 BT/磁力链</li>
-                      <li>• 资源占用低（~50MB）</li>
-                    </ul>
-                  </div>
-                  <div className="bg-white/5 rounded-lg p-2">
-                    <p className="text-yellow-400 text-[10px] font-medium mb-1">vs 浏览器下载</p>
-                    <ul className="space-y-0.5 text-[10px] text-white/40">
-                      <li>• 浏览器：单线程，速度受限</li>
-                      <li>• aria2：多线程直连，满速</li>
-                      <li>• 浏览器：大文件可能内存溢出</li>
-                      <li>• aria2：磁盘直写，无限制</li>
-                    </ul>
-                  </div>
-                </div>
-                <p className="text-white/30 text-[10px]">安装后本页会自动检测连接，无需手动配置。</p>
-              </div>
+        {/* aria2 介绍面板 */}
+        {showAria2Intro && (
+          <div className="mt-3 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-4 animate-slide-up">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[var(--home-accent-ink)] text-xs font-semibold">什么是 aria2？</span>
+              <button
+                type="button"
+                onClick={() => setShowAria2Intro(false)}
+                className="text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] text-xs cursor-pointer"
+              >
+                收起
+              </button>
             </div>
-          )}
+            <div className="space-y-2 text-xs text-[var(--home-text-secondary)] leading-relaxed">
+              <p>aria2 是一款开源免费的命令行下载工具，支持 HTTP/HTTPS/FTP/BT/磁力链等多种协议，是目前最强大的下载加速方案。</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                <div className="bg-[var(--home-card-bg)] border border-[var(--home-border-subtle)] rounded-lg p-2.5">
+                  <p className="text-[var(--home-accent-ink)] text-xs font-semibold mb-1">核心优势</p>
+                  <ul className="space-y-0.5 text-xs text-[var(--home-text-secondary)]">
+                    <li>• 本地多线程直连，跑满带宽</li>
+                    <li>• 支持断点续传</li>
+                    <li>• 支持 BT/磁力链</li>
+                    <li>• 资源占用低（~50MB）</li>
+                  </ul>
+                </div>
+                <div className="bg-[var(--home-card-bg)] border border-[var(--home-border-subtle)] rounded-lg p-2.5">
+                  <p className="text-[var(--home-text-primary)] text-xs font-semibold mb-1">vs 浏览器下载</p>
+                  <ul className="space-y-0.5 text-xs text-[var(--home-text-secondary)]">
+                    <li>• 浏览器：单线程，速度受限</li>
+                    <li>• aria2：多线程直连，满速</li>
+                    <li>• 浏览器：大文件可能内存溢出</li>
+                    <li>• aria2：磁盘直写，无限制</li>
+                  </ul>
+                </div>
+              </div>
+              <p className="text-[var(--home-text-secondary)] text-xs">安装后本页会自动检测连接，无需手动配置。</p>
+            </div>
+          </div>
+        )}
 
-          {/* 进行配置（aria2 配置 + 安装引导） */}
-          {showSettings && (
-            <div className="mt-3 bg-white/5 rounded-xl p-4 space-y-3 animate-slide-up">
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label className="text-xs text-white/40 mb-1 block">aria2 主机</label>
+        {/* 进行配置（aria2 配置 + 安装引导） */}
+        {showSettings && (
+          <div className="mt-3 bg-[var(--home-chip-muted-bg)] border border-[var(--home-border-subtle)] rounded-xl p-4 space-y-3 animate-slide-up">
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <label className="text-xs text-[var(--home-text-secondary)] mb-1 block">aria2 主机</label>
+                <div className="site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
                   <input
                     type="text"
                     value={aria2Host}
                     onChange={(e) => setAria2Host(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-[#fb6400]"
+                    placeholder="localhost"
+                    className="site-focus-inner w-full px-3 py-2 text-base sm:text-sm bg-transparent rounded-lg text-[var(--home-text-primary)] placeholder:text-[var(--home-text-secondary)]/70"
                   />
                 </div>
-                <div className="w-24">
-                  <label className="text-xs text-white/40 mb-1 block">端口</label>
+              </div>
+              <div className="w-24">
+                <label className="text-xs text-[var(--home-text-secondary)] mb-1 block">端口</label>
+                <div className="site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
                   <input
                     type="text"
                     value={aria2Port}
                     onChange={(e) => setAria2Port(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white/5 border border-white/10 rounded-lg text-white focus:outline-none focus:border-[#fb6400]"
+                    className="site-focus-inner w-full px-3 py-2 text-base sm:text-sm bg-transparent rounded-lg text-[var(--home-text-primary)]"
                   />
                 </div>
               </div>
-              <div>
-                <label className="text-xs text-white/40 mb-1 block">密钥（可选）</label>
+            </div>
+            <div>
+              <label className="text-xs text-[var(--home-text-secondary)] mb-1 block">密钥（可选）</label>
+              <div className="site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
                 <input
                   type="password"
                   value={aria2Secret}
                   onChange={(e) => setAria2Secret(e.target.value)}
                   placeholder="aria2 RPC secret"
-                  className="w-full px-3 py-2 text-sm bg-white/5 border border-white/10 rounded-lg text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400]"
+                  className="site-focus-inner w-full px-3 py-2 text-base sm:text-sm bg-transparent rounded-lg text-[var(--home-text-primary)] placeholder:text-[var(--home-text-secondary)]/70"
                 />
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={checkAria2}
-                  className="px-3 py-1.5 text-xs bg-white/5 border border-white/10 rounded-lg text-white/60 hover:text-[#fb6400] transition-colors"
-                >
-                  测试连接
-                </button>
-                <span className={`text-xs ${aria2Status === 'ok' ? 'text-green-400' : aria2Status === 'error' ? 'text-red-400' : 'text-white/30'}`}>
-                  {aria2Status === 'ok' ? '连接成功' : aria2Status === 'error' ? '连接失败' : '未检测'}
-                </span>
-              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={checkAria2}
+                className="px-3 py-1.5 text-xs bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg text-[var(--home-text-primary)] hover:border-[var(--home-accent)] transition-colors cursor-pointer"
+              >
+                测试连接
+              </button>
+              <span
+                className={`text-xs font-medium ${
+                  aria2Status === 'ok'
+                    ? 'text-[var(--home-accent-ink)]'
+                    : aria2Status === 'error'
+                    ? 'text-[var(--home-error-ink)]'
+                    : 'text-[var(--home-text-secondary)]'
+                }`}
+              >
+                {aria2Status === 'ok' ? '连接成功' : aria2Status === 'error' ? '连接失败' : '未检测'}
+              </span>
+            </div>
 
-              {/* aria2 未连接时的安装引导 */}
-              {aria2Status === 'error' && (
-                <div className="mt-3 pt-3 border-t border-white/10">
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-[#fb6400] text-xs font-medium">aria2 安装引导</span>
-                    <button
-                      onClick={checkAria2}
-                      className="ml-auto px-2 py-0.5 text-[10px] bg-white/5 border border-white/10 rounded text-white/40 hover:text-[#fb6400] transition-colors"
-                    >
-                      重新检测
-                    </button>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[#fb6400]/20 text-[#fb6400] text-[10px] font-bold">1</span>
-                      <div className="flex-1">
-                        <p className="text-xs text-white/60 mb-1.5">下载 aria2（已安装请跳过）</p>
-                        {aria2Release ? (
-                          <div className="space-y-2">
-                            <p className="text-[10px] text-white/30">最新版本：{aria2Release.version}</p>
-                            {/* Windows 64位 */}
-                            <div className="flex flex-wrap gap-2">
-                              {aria2Release.win64 && (
-                                <button
-                                  onClick={() => downloadAria2Pkg(aria2Release.win64!)}
-                                  disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
-                                  className="px-2 py-1 text-[10px] bg-[#fb6400]/20 border border-[#fb6400]/30 rounded text-[#fb6400] hover:bg-[#fb6400]/30 transition-colors disabled:opacity-50"
-                                >
-                                  {aria2DlStatus === 'downloading' ? '下载中...' : `Win 64位 加速下载`}
-                                </button>
-                              )}
-                              {aria2Release.win64 && (
-                                <button
-                                  onClick={() => downloadAria2Direct(aria2Release.win64!)}
-                                  disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
-                                  className="px-2 py-1 text-[10px] bg-white/5 border border-white/10 rounded text-white/40 hover:text-[#fb6400] transition-colors disabled:opacity-50"
-                                >
-                                  {aria2DirectStatus === 'downloading' ? '下载中...' : aria2DirectStatus === 'done' ? '下载完成 ✓' : 'Win 64位 原链接'}
-                                </button>
-                              )}
-                            </div>
-                            {/* Windows 32位 */}
-                            <div className="flex flex-wrap gap-2">
-                              {aria2Release.win32 && (
-                                <button
-                                  onClick={() => downloadAria2Pkg(aria2Release.win32!)}
-                                  disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
-                                  className="px-2 py-1 text-[10px] bg-[#fb6400]/20 border border-[#fb6400]/30 rounded text-[#fb6400] hover:bg-[#fb6400]/30 transition-colors disabled:opacity-50"
-                                >
-                                  {aria2DlStatus === 'downloading' ? '下载中...' : `Win 32位 加速下载`}
-                                </button>
-                              )}
-                              {aria2Release.win32 && (
-                                <button
-                                  onClick={() => downloadAria2Direct(aria2Release.win32!)}
-                                  disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
-                                  className="px-2 py-1 text-[10px] bg-white/5 border border-white/10 rounded text-white/40 hover:text-[#fb6400] transition-colors disabled:opacity-50"
-                                >
-                                  {aria2DirectStatus === 'downloading' ? '下载中...' : aria2DirectStatus === 'done' ? '下载完成 ✓' : 'Win 32位 原链接'}
-                                </button>
-                              )}
-                            </div>
-                            {/* macOS / Linux */}
-                            <div className="p-2 bg-white/5 rounded-lg">
-                              <p className="text-[10px] text-white/30 mb-1">macOS / Linux 用户：</p>
-                              <code className="text-[10px] text-[#fb6400]">brew install aria2</code>
-                              <span className="text-[10px] text-white/30"> 或 </span>
-                              <code className="text-[10px] text-[#fb6400]">sudo apt install aria2</code>
-                            </div>
-                            {(aria2DlStatus === 'downloading' && aria2DlProgress.total > 0) && (
-                              <div className="space-y-1">
-                                <div className="flex justify-between text-[10px] text-white/40">
-                                  <span>{formatSize(aria2DlProgress.loaded)} / {formatSize(aria2DlProgress.total)}</span>
-                                  <span>{((aria2DlProgress.loaded / aria2DlProgress.total) * 100).toFixed(1)}%</span>
-                                </div>
-                                <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                  <div className="h-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] rounded-full transition-all duration-300" style={{ width: `${(aria2DlProgress.loaded / aria2DlProgress.total) * 100}%` }} />
-                                </div>
-                              </div>
+            {/* aria2 未连接时的安装引导 */}
+            {aria2Status === 'error' && (
+              <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--home-divider)' }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-[var(--home-accent-ink)] text-xs font-semibold">aria2 安装引导</span>
+                  <button
+                    type="button"
+                    onClick={checkAria2}
+                    className="ml-auto px-2.5 py-1 text-xs bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors cursor-pointer"
+                  >
+                    重新检测
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] text-[var(--home-tag-ink)] text-xs font-bold">1</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-[var(--home-text-primary)] font-medium mb-1.5">下载 aria2（已安装请跳过）</p>
+                      {aria2Release ? (
+                        <div className="space-y-2">
+                          <p className="text-xs text-[var(--home-text-secondary)]">最新版本：{aria2Release.version}</p>
+                          {/* Windows 64位 */}
+                          <div className="flex flex-wrap gap-2">
+                            {aria2Release.win64 && (
+                              <button
+                                type="button"
+                                onClick={() => downloadAria2Pkg(aria2Release.win64!)}
+                                disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
+                                className="px-2.5 py-1 text-xs bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-lg text-[var(--home-tag-ink)] font-medium hover:opacity-85 transition-opacity disabled:opacity-50 cursor-pointer"
+                              >
+                                {aria2DlStatus === 'downloading' ? '下载中...' : 'Win 64位 加速下载'}
+                              </button>
                             )}
-                            {(aria2DirectStatus === 'downloading' && aria2DirectProgress.total > 0) && (
-                              <div className="space-y-1">
-                                <div className="flex justify-between text-[10px] text-white/40">
-                                  <span>{formatSize(aria2DirectProgress.loaded)} / {formatSize(aria2DirectProgress.total)}</span>
-                                  <span>{((aria2DirectProgress.loaded / aria2DirectProgress.total) * 100).toFixed(1)}%</span>
-                                </div>
-                                <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                  <div className="h-full bg-white/20 rounded-full transition-all duration-300" style={{ width: `${(aria2DirectProgress.loaded / aria2DirectProgress.total) * 100}%` }} />
-                                </div>
-                              </div>
+                            {aria2Release.win64 && (
+                              <button
+                                type="button"
+                                onClick={() => downloadAria2Direct(aria2Release.win64!)}
+                                disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
+                                className="px-2.5 py-1 text-xs bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                {aria2DirectStatus === 'downloading' ? '下载中...' : aria2DirectStatus === 'done' ? '下载完成 ✓' : 'Win 64位 原链接'}
+                              </button>
                             )}
                           </div>
-                        ) : (
-                          <p className="text-[10px] text-white/30">正在获取版本信息...</p>
-                        )}
-                      </div>
+                          {/* Windows 32位 */}
+                          <div className="flex flex-wrap gap-2">
+                            {aria2Release.win32 && (
+                              <button
+                                type="button"
+                                onClick={() => downloadAria2Pkg(aria2Release.win32!)}
+                                disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
+                                className="px-2.5 py-1 text-xs bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-lg text-[var(--home-tag-ink)] font-medium hover:opacity-85 transition-opacity disabled:opacity-50 cursor-pointer"
+                              >
+                                {aria2DlStatus === 'downloading' ? '下载中...' : 'Win 32位 加速下载'}
+                              </button>
+                            )}
+                            {aria2Release.win32 && (
+                              <button
+                                type="button"
+                                onClick={() => downloadAria2Direct(aria2Release.win32!)}
+                                disabled={aria2DlStatus === 'downloading' || aria2DirectStatus === 'downloading'}
+                                className="px-2.5 py-1 text-xs bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                {aria2DirectStatus === 'downloading' ? '下载中...' : aria2DirectStatus === 'done' ? '下载完成 ✓' : 'Win 32位 原链接'}
+                              </button>
+                            )}
+                          </div>
+                          {/* macOS / Linux */}
+                          <div className="p-2.5 bg-[var(--home-card-bg)] border border-[var(--home-border-subtle)] rounded-lg">
+                            <p className="text-xs text-[var(--home-text-secondary)] mb-1">macOS / Linux 用户：</p>
+                            <code className="text-xs text-[var(--home-accent-ink)]">brew install aria2</code>
+                            <span className="text-xs text-[var(--home-text-secondary)]"> 或 </span>
+                            <code className="text-xs text-[var(--home-accent-ink)]">sudo apt install aria2</code>
+                          </div>
+                          {aria2DlStatus === 'downloading' && aria2DlProgress.total > 0 && (
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-xs text-[var(--home-text-secondary)]">
+                                <span>{formatSize(aria2DlProgress.loaded)} / {formatSize(aria2DlProgress.total)}</span>
+                                <span>{((aria2DlProgress.loaded / aria2DlProgress.total) * 100).toFixed(1)}%</span>
+                              </div>
+                              <div className="h-1.5 bg-[var(--home-input-bg)] rounded-full overflow-hidden">
+                                <div className="h-full bg-[var(--home-accent)] rounded-full transition-all duration-300" style={{ width: `${(aria2DlProgress.loaded / aria2DlProgress.total) * 100}%` }} />
+                              </div>
+                            </div>
+                          )}
+                          {aria2DirectStatus === 'downloading' && aria2DirectProgress.total > 0 && (
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-xs text-[var(--home-text-secondary)]">
+                                <span>{formatSize(aria2DirectProgress.loaded)} / {formatSize(aria2DirectProgress.total)}</span>
+                                <span>{((aria2DirectProgress.loaded / aria2DirectProgress.total) * 100).toFixed(1)}%</span>
+                              </div>
+                              <div className="h-1.5 bg-[var(--home-input-bg)] rounded-full overflow-hidden">
+                                <div className="h-full bg-[var(--home-accent)] rounded-full transition-all duration-300" style={{ width: `${(aria2DirectProgress.loaded / aria2DirectProgress.total) * 100}%` }} />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-[var(--home-text-secondary)]">正在获取版本信息...</p>
+                      )}
                     </div>
-                    <div className="flex items-start gap-3">
-                      <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[#fb6400]/20 text-[#fb6400] text-[10px] font-bold">2</span>
-                      <div className="flex-1">
-                        <p className="text-xs text-white/60 mb-1.5">启动 aria2</p>
-                        <div className="space-y-2">
-                          {/* 路径提示 */}
-                          <div className="flex items-center gap-2">
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] text-[var(--home-tag-ink)] text-xs font-bold">2</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-[var(--home-text-primary)] font-medium mb-1.5">启动 aria2</p>
+                      <div className="space-y-2">
+                        {/* 路径提示 */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex-1 min-w-[160px] site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
                             <input
                               type="text"
                               value={aria2PathHint}
                               onChange={(e) => setAria2PathHint(e.target.value)}
                               placeholder="aria2 所在目录（可选，如 D:\Tools）"
-                              className="flex-1 px-2 py-1 text-[10px] bg-white/5 border border-white/10 rounded text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400]"
+                              className="site-focus-inner w-full px-2.5 py-1.5 text-xs bg-transparent rounded-lg text-[var(--home-text-primary)] placeholder:text-[var(--home-text-secondary)]/70"
                             />
-                            <span className="text-[10px] text-white/30">填了搜得更快</span>
                           </div>
-                          {/* 一键复制命令 */}
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={copyStartCommand}
-                              className="px-2 py-1 text-[10px] bg-[#fb6400]/20 border border-[#fb6400]/30 rounded text-[#fb6400] hover:bg-[#fb6400]/30 transition-colors"
-                            >
-                              {copied ? '已复制 ✓' : '复制启动命令'}
-                            </button>
-                            <span className="text-[10px] text-white/30">粘贴到终端运行（Win: Win+R 输入 cmd；Mac: 搜索"终端"）</span>
-                          </div>
-                          {/* 启动脚本下载 */}
-                          <div className="flex items-center gap-2">
-                            <button onClick={() => downloadStartScript('bat')} className="px-2 py-1 text-[10px] bg-white/5 border border-white/10 rounded text-white/40 hover:text-[#fb6400] transition-colors">下载 .bat 脚本</button>
-                            <button onClick={() => downloadStartScript('sh')} className="px-2 py-1 text-[10px] bg-white/5 border border-white/10 rounded text-white/40 hover:text-[#fb6400] transition-colors">下载 .sh 脚本</button>
-                          </div>
+                          <span className="text-xs text-[var(--home-text-secondary)]">填了搜得更快</span>
                         </div>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[#fb6400]/20 text-[#fb6400] text-[10px] font-bold">3</span>
-                      <div className="flex-1">
-                        <p className="text-xs text-white/60 mb-1.5">开机自启（可选）</p>
-                        <div className="flex items-center gap-2">
+                        {/* 一键复制命令 */}
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
-                            onClick={downloadAutoStartScript}
-                            className="px-2 py-1 text-[10px] bg-green-500/10 border border-green-500/20 rounded text-green-400 hover:bg-green-500/20 transition-colors"
+                            type="button"
+                            onClick={copyStartCommand}
+                            className="px-2.5 py-1 text-xs bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-lg text-[var(--home-tag-ink)] font-medium hover:opacity-85 transition-opacity cursor-pointer"
                           >
-                            下载开机自启脚本
+                            {copied ? '已复制 ✓' : '复制启动命令'}
                           </button>
-                          <span className="text-[10px] text-white/30">下载后放到 aria2 同目录，双击运行一次即可</span>
+                          <span className="text-xs text-[var(--home-text-secondary)]">粘贴到终端运行（Win: Win+R 输入 cmd；Mac: 搜索“终端”）</span>
+                        </div>
+                        {/* 启动脚本下载 */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => downloadStartScript('bat')}
+                            className="px-2.5 py-1 text-xs bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors cursor-pointer"
+                          >
+                            下载 .bat 脚本
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => downloadStartScript('sh')}
+                            className="px-2.5 py-1 text-xs bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg text-[var(--home-text-secondary)] hover:text-[var(--home-accent-ink)] transition-colors cursor-pointer"
+                          >
+                            下载 .sh 脚本
+                          </button>
                         </div>
                       </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[#fb6400]/20 text-[#fb6400] text-[10px] font-bold">4</span>
-                      <p className="text-xs text-white/60">运行后本页会自动检测连接</p>
                     </div>
                   </div>
+
+                  <div className="flex items-start gap-3">
+                    <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] text-[var(--home-tag-ink)] text-xs font-bold">3</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-[var(--home-text-primary)] font-medium mb-1.5">开机自启（可选）</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={downloadAutoStartScript}
+                          className="px-2.5 py-1 text-xs bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-lg text-[var(--home-tag-ink)] font-medium hover:opacity-85 transition-opacity cursor-pointer"
+                        >
+                          下载开机自启脚本
+                        </button>
+                        <span className="text-xs text-[var(--home-text-secondary)]">下载后放到 aria2 同目录，双击运行一次即可</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <span className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] text-[var(--home-tag-ink)] text-xs font-bold">4</span>
+                    <p className="text-xs text-[var(--home-text-secondary)]">运行后本页会自动检测连接</p>
+                  </div>
                 </div>
-              )}
-
-              {/* aria2 启动命令 */}
-            </div>
-          )}
-        </div>
-
-        {/* 检测结果 */}
-        {probeResult && !downloading && (
-          <div className="glass-card p-6 mb-6 animate-slide-up">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-[#fb6400]/20 flex items-center justify-center">
-                <span className="text-lg">📦</span>
-              </div>
-              <div>
-                <h3 className="text-white font-medium">{probeResult.fileName}</h3>
-                <p className="text-sm text-white/40">
-                  {formatSize(probeResult.fileSize)} · {probeResult.contentType || '未知类型'}
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-white/5 rounded-xl p-4 mb-4 space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-white/40">文件大小</span>
-                <span className="text-white">{formatSize(probeResult.fileSize)}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-white/40">分片下载</span>
-                <span className={probeResult.supportsRange ? 'text-green-400' : 'text-yellow-400'}>
-                  {probeResult.supportsRange ? '支持' : '不支持'}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-white/40">下载通道</span>
-                <span className="text-[#fb6400]">
-                  {autoChannel === 'aria2' ? 'aria2 本地多线程' : autoChannel === 'cors' ? `浏览器直连 ${autoThreadCount || '...'} 线程` : `服务器中转 ${autoThreadCount || '...'} 线程`}
-                </span>
-              </div>
-            </div>
-
-            {/* 服务器中转大文件提示 */}
-            {autoChannel === 'proxy' && probeResult.fileSize > 100 * 1024 * 1024 && aria2Status !== 'ok' && (
-              <div className="mt-3 bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3 text-xs text-yellow-400 leading-relaxed">
-                当前走服务器中转，多线程加速效果有限。大文件建议使用 aria2 本地多线程直连，可跑满带宽。
-                <button
-                  onClick={() => setShowAria2Intro(true)}
-                  className="ml-1 underline hover:text-yellow-300 transition-colors"
-                >
-                  了解 aria2
-                </button>
               </div>
             )}
-
-            {/* GitHub 镜像测速 */}
-            {mirrorTesting && (
-              <div className="mb-4 bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                <span className="text-xs text-blue-400">正在测试 GitHub 镜像速度...</span>
-              </div>
-            )}
-
-            {/* 测速状态 */}
-            {speedTesting && (
-              <div className="mb-4 bg-[#fb6400]/10 border border-[#fb6400]/20 rounded-xl p-3 flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-[#fb6400] border-t-transparent rounded-full animate-spin" />
-                <span className="text-xs text-[#fb6400]">正在自动测速选最优线程...</span>
-              </div>
-            )}
-
-            {/* 断点续传提示 */}
-            {resumeState && autoChannel !== 'aria2' && (
-              <div className="mb-3 bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3 flex items-center gap-2">
-                <span className="text-yellow-400 text-xs">检测到未完成的下载，点击继续</span>
-                <button
-                  onClick={() => {
-                    const prefixes = getMirrorPrefixes();
-                    deleteDownloadState(normalizeDownloadUrl(url.trim(), prefixes), prefixes).catch(() => {});
-                    setResumeState(null);
-                  }}
-                  className="ml-auto text-[10px] text-white/30 hover:text-red-400 transition-colors"
-                >
-                  清除缓存
-                </button>
-              </div>
-            )}
-
-            <button
-              onClick={handleDownload}
-              disabled={speedTesting || mirrorTesting}
-              className="w-full py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white font-medium rounded-xl shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {mirrorTesting ? '镜像测速中...' : speedTesting ? '测速中...' : autoChannel === 'aria2' ? 'aria2 加速下载' : resumeState ? '继续下载' : probeResult.supportsRange ? '加速下载' : '直接下载'}
-            </button>
           </div>
         )}
+      </div>
 
-        {/* 下载进度 */}
-        {downloading && autoChannel !== 'aria2' && (
-          <div className="glass-card p-6 mb-6 animate-slide-up">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-medium">下载中</h3>
+      {/* 检测结果 */}
+      {probeResult && !downloading && (
+        <div className="glass-card p-6 mb-6 animate-slide-up">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-full bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] flex items-center justify-center shrink-0">
+              <span className="text-lg">📦</span>
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[var(--home-text-primary)] font-semibold break-all">{probeResult.fileName}</h3>
+              <p className="text-sm text-[var(--home-text-secondary)]">
+                {formatSize(probeResult.fileSize)} · {probeResult.contentType || '未知类型'}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-[var(--home-chip-muted-bg)] border border-[var(--home-border-subtle)] rounded-xl p-4 mb-4 space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-[var(--home-text-secondary)]">文件大小</span>
+              <span className="text-[var(--home-text-primary)] font-medium">{formatSize(probeResult.fileSize)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-[var(--home-text-secondary)]">分片下载</span>
+              <span className={probeResult.supportsRange ? 'text-[var(--home-accent-ink)] font-medium' : 'text-[var(--home-error-ink)] font-medium'}>
+                {probeResult.supportsRange ? '支持' : '不支持'}
+              </span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-[var(--home-text-secondary)]">下载通道</span>
+              <span className="text-[var(--home-accent-ink)] font-medium">
+                {autoChannel === 'aria2' ? 'aria2 本地多线程' : autoChannel === 'cors' ? `浏览器直连 ${autoThreadCount || '...'} 线程` : `服务器中转 ${autoThreadCount || '...'} 线程`}
+              </span>
+            </div>
+          </div>
+
+          {/* 服务器中转大文件提示 */}
+          {autoChannel === 'proxy' && probeResult.fileSize > 100 * 1024 * 1024 && aria2Status !== 'ok' && (
+            <div className="mb-4 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-3 text-xs text-[var(--home-tag-ink)] leading-relaxed">
+              当前走服务器中转，多线程加速效果有限。大文件建议使用 aria2 本地多线程直连，可跑满带宽。
               <button
-                onClick={handleCancel}
-                className="px-3 py-1 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors"
+                type="button"
+                onClick={() => setShowAria2Intro(true)}
+                className="ml-1 underline font-medium hover:opacity-80 transition-opacity cursor-pointer"
               >
-                取消
+                了解 aria2
               </button>
             </div>
+          )}
 
-            <div className="mb-4">
-              <div className="flex justify-between text-sm mb-2">
-                <span className="text-white/40">{formatSize(totalLoaded)} / {formatSize(totalSize)}</span>
-                <span className="text-[#fb6400]">{progress.toFixed(1)}%</span>
-              </div>
-              <div className="h-3 bg-white/5 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] rounded-full transition-all duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
+          {/* GitHub 镜像测速 */}
+          {mirrorTesting && (
+            <div className="mb-4 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-3 flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-[var(--home-accent)] border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs text-[var(--home-tag-ink)]">正在测试 GitHub 镜像速度...</span>
             </div>
+          )}
 
-            <div className="flex justify-between text-sm mb-4">
-              <span className="text-white/40">当前速度</span>
-              <span className="text-green-400 font-mono">{formatSpeed(speed)}</span>
+          {/* 测速状态 */}
+          {speedTesting && (
+            <div className="mb-4 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-3 flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-[var(--home-accent)] border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs text-[var(--home-tag-ink)]">正在自动测速选最优线程...</span>
             </div>
+          )}
 
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-              {chunks.map((chunk) => (
-                <div
-                  key={chunk.id}
-                  className={`p-2 rounded-lg text-center text-xs ${
-                    chunk.done
-                      ? 'bg-green-500/20 text-green-400'
-                      : chunk.loaded > 0
-                      ? 'bg-[#fb6400]/20 text-[#fb6400]'
-                      : 'bg-white/5 text-white/30'
-                  }`}
-                >
-                  <div className="font-mono">{chunk.done ? '✓' : `${((chunk.loaded / chunk.total) * 100).toFixed(0)}%`}</div>
-                  <div className="text-[10px] mt-0.5">线程 {chunk.id + 1}</div>
-                </div>
-              ))}
+          {/* 断点续传提示 */}
+          {resumeState && autoChannel !== 'aria2' && (
+            <div className="mb-3 bg-[var(--home-tag-bg)] border border-[var(--home-tag-border)] rounded-xl p-3 flex items-center gap-2">
+              <span className="text-[var(--home-tag-ink)] text-xs font-medium">检测到未完成的下载，点击继续</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const prefixes = getMirrorPrefixes();
+                  deleteDownloadState(normalizeDownloadUrl(url.trim(), prefixes), prefixes).catch(() => {});
+                  setResumeState(null);
+                }}
+                className="ml-auto text-xs text-[var(--home-text-secondary)] hover:text-[var(--home-error-ink)] transition-colors cursor-pointer"
+              >
+                清除缓存
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={speedTesting || mirrorTesting}
+            className="w-full py-3 bg-[var(--home-btn-primary-bg)] text-[var(--home-btn-primary-fg)] font-medium rounded-xl shadow-sm hover:opacity-90 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {mirrorTesting ? '镜像测速中...' : speedTesting ? '测速中...' : autoChannel === 'aria2' ? 'aria2 加速下载' : resumeState ? '继续下载' : probeResult.supportsRange ? '加速下载' : '直接下载'}
+          </button>
+        </div>
+      )}
+
+      {/* 下载进度 */}
+      {downloading && autoChannel !== 'aria2' && (
+        <div className="glass-card p-6 mb-6 animate-slide-up">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-[var(--home-text-primary)] font-semibold">下载中</h3>
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="px-3 py-1 text-xs text-[var(--home-error-ink)] bg-[var(--home-error-bg)] border border-[var(--home-error-border)] rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              取消
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <div className="flex justify-between text-sm mb-2">
+              <span className="text-[var(--home-text-secondary)]">{formatSize(totalLoaded)} / {formatSize(totalSize)}</span>
+              <span className="text-[var(--home-accent-ink)] font-semibold">{progress.toFixed(1)}%</span>
+            </div>
+            <div className="h-3 bg-[var(--home-chip-muted-bg)] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[var(--home-accent)] rounded-full transition-all duration-300"
+                style={{ width: `${progress}%` }}
+              />
             </div>
           </div>
-        )}
 
-      </main>
-    </div>
+          <div className="flex justify-between text-sm mb-4">
+            <span className="text-[var(--home-text-secondary)]">当前速度</span>
+            <span className="text-[var(--home-accent-ink)] font-mono font-semibold">{formatSpeed(speed)}</span>
+          </div>
+
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+            {chunks.map((chunk) => (
+              <div
+                key={chunk.id}
+                className={`p-2 rounded-lg text-center text-xs border ${
+                  chunk.done
+                    ? 'bg-[var(--home-btn-primary-bg)] text-[var(--home-btn-primary-fg)] border-transparent'
+                    : chunk.loaded > 0
+                    ? 'bg-[var(--home-tag-bg)] text-[var(--home-tag-ink)] border-[var(--home-tag-border)]'
+                    : 'bg-[var(--home-chip-muted-bg)] text-[var(--home-text-secondary)] border-[var(--home-border-subtle)]'
+                }`}
+              >
+                <div className="font-mono font-semibold">{chunk.done ? '✓' : `${((chunk.loaded / chunk.total) * 100).toFixed(0)}%`}</div>
+                <div className="text-[10px] mt-0.5">线程 {chunk.id + 1}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </ToolShell>
   );
 }

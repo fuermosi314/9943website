@@ -2,8 +2,17 @@
 import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import {
+  Check,
+  Copy,
+  Download,
+  FolderOpen,
+  Link2,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
 import { useFileUpload } from '@/lib/useFileUpload';
 
 interface ExtractedIcon {
@@ -594,28 +603,46 @@ export default function IconExtractPage() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="image" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">图标提取</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
-
-      <main className="max-w-2xl mx-auto px-6 pt-24 pb-16">
-        <div className="text-center mb-8 animate-fade-in">
-          <div className="text-4xl mb-3">🎯</div>
-          <h2 className="text-2xl font-bold text-white mb-2">图标提取</h2>
-          <p className="text-white/40 text-sm">从文件中提取高清图标，支持 EXE、DLL、ICO、LNK、URL</p>
+    <ToolShell
+      title="图标提取"
+      toolId="icon-extract"
+      category="image"
+      maxWidth="2xl"
+      icon={
+        <Sparkles
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        <div className="text-center mb-6">
+          <h2
+            className="text-2xl font-bold mb-1.5"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            图标提取
+          </h2>
+          <p
+            className="text-sm"
+            style={{ color: 'var(--home-text-secondary)' }}
+          >
+            从文件中提取高清图标，支持 EXE、DLL、ICO、LNK、URL
+          </p>
         </div>
 
         {/* 上传区域 */}
         <div
-          className={`glass-card p-8 mb-6 animate-fade-in cursor-pointer transition-all ${isDragging ? 'border-[#fb6400] bg-[#fb6400]/10' : ''}`}
+          className="glass-card p-6 sm:p-8 mb-6 cursor-pointer transition-all"
+          style={
+            isDragging
+              ? {
+                  borderColor: 'var(--home-accent)',
+                  backgroundColor: 'var(--home-tag-bg)',
+                }
+              : undefined
+          }
           onClick={() => fileInputRef.current?.click()}
           {...dropProps}
         >
@@ -627,11 +654,30 @@ export default function IconExtractPage() {
             className="hidden"
           />
           <div className="text-center">
-            <div className="text-4xl mb-3">{file ? '✅' : '📁'}</div>
-            <h2 className="text-lg font-semibold text-white mb-2">
+            <div
+              className="w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center"
+              style={{
+                background: 'var(--home-icon-bg)',
+                border: '1px solid var(--home-icon-border)',
+                color: 'var(--home-accent-ink)',
+              }}
+            >
+              {file ? (
+                <Check className="w-7 h-7" strokeWidth={2.2} />
+              ) : (
+                <FolderOpen className="w-7 h-7" strokeWidth={1.8} />
+              )}
+            </div>
+            <h3
+              className="text-base sm:text-lg font-semibold mb-1.5 break-all"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
               {file ? file.name : '点击选择 · 拖拽 · 或按 Ctrl+V 粘贴'}
-            </h2>
-            <p className="text-white/40 text-sm">
+            </h3>
+            <p
+              className="text-sm"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
               {file
                 ? `${(file.size / 1024).toFixed(1)} KB · 点击重新选择`
                 : '支持 EXE、DLL、ICO、LNK、URL 等格式'}
@@ -640,106 +686,220 @@ export default function IconExtractPage() {
         </div>
 
         {loading && (
-          <div className="glass-card p-8 mb-6 animate-fade-in">
+          <div className="glass-card p-6 mb-6 animate-fade-in">
             <div className="flex items-center justify-center gap-3">
-              <svg className="animate-spin h-6 w-6 text-[#fb6400]" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              <span className="text-white/60">正在提取图标...</span>
+              <Loader2
+                className="animate-spin h-5 w-5"
+                style={{ color: 'var(--home-accent-ink)' }}
+              />
+              <span
+                className="text-sm font-medium"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                正在提取图标...
+              </span>
             </div>
           </div>
         )}
 
         {error && (
-          <div className="glass-card p-6 mb-6 animate-fade-in border border-red-500/30">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M12 3l9.09 16H2.91L12 3z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-white font-medium mb-1">提取失败</h3>
-                <p className="text-sm text-white/50">{error}</p>
-              </div>
-            </div>
+          <div className="mb-6">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
           </div>
         )}
 
         {/* LNK 快捷方式指引 */}
         {lnkTarget && (
-          <div className="glass-card p-6 mb-6 animate-fade-in border border-[#fb6400]/30">
+          <div
+            className="glass-card p-5 sm:p-6 mb-6 animate-fade-in"
+            style={{ borderColor: 'var(--home-border-strong)' }}
+          >
             <div className="flex items-start gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-[#fb6400]/20 flex items-center justify-center shrink-0">
-                <span className="text-lg">🔗</span>
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--home-tag-bg)',
+                  color: 'var(--home-accent-ink)',
+                }}
+              >
+                <Link2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-white font-medium mb-1">快捷方式已解析</h3>
-                <p className="text-sm text-white/50">浏览器无法直接读取本地文件，请按以下步骤操作：</p>
+                <h3
+                  className="font-semibold mb-1"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  快捷方式已解析
+                </h3>
+                <p
+                  className="text-sm"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  浏览器无法直接读取本地文件，请按以下步骤操作：
+                </p>
               </div>
             </div>
 
             {/* 操作步骤 */}
-            <div className="space-y-3 mb-4">
-              <div className="flex items-start gap-3 bg-white/5 rounded-xl px-4 py-3">
-                <span className="shrink-0 w-6 h-6 rounded-full bg-[#fb6400]/20 text-[#fb6400] text-xs font-bold flex items-center justify-center">1</span>
-                <div className="text-sm text-white/70">
-                  <span className="text-white/90">复制下方路径</span>，在文件资源管理器的地址栏粘贴并回车
+            <div className="space-y-2.5 mb-4">
+              <div
+                className="flex items-start gap-3 rounded-xl px-4 py-3"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
+                <span
+                  className="shrink-0 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    color: 'var(--home-tag-ink)',
+                  }}
+                >
+                  1
+                </span>
+                <div
+                  className="text-sm"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  <span
+                    className="font-semibold"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    复制下方路径
+                  </span>
+                  ，在文件资源管理器的地址栏粘贴并回车
                 </div>
               </div>
-              <div className="flex items-start gap-3 bg-white/5 rounded-xl px-4 py-3">
-                <span className="shrink-0 w-6 h-6 rounded-full bg-[#fb6400]/20 text-[#fb6400] text-xs font-bold flex items-center justify-center">2</span>
-                <div className="text-sm text-white/70">
-                  找到文件 <span className="text-white font-medium">{lnkTarget.fileName}</span>，将其拖入上方上传区域
+              <div
+                className="flex items-start gap-3 rounded-xl px-4 py-3"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
+                <span
+                  className="shrink-0 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    color: 'var(--home-tag-ink)',
+                  }}
+                >
+                  2
+                </span>
+                <div
+                  className="text-sm"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  找到文件{' '}
+                  <span
+                    className="font-semibold"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    {lnkTarget.fileName}
+                  </span>
+                  ，将其拖入上方上传区域
                 </div>
               </div>
             </div>
 
             {/* 路径 + 复制按钮 */}
-            <div className="flex items-center gap-2 bg-black/30 rounded-xl px-4 py-3">
-              <div className="flex-1 overflow-hidden">
-                <p className="text-[10px] text-white/30 mb-1">文件路径</p>
-                <p className="text-sm text-[#fb6400] font-mono truncate">{lnkTarget.filePath}</p>
+            <div
+              className="flex items-center gap-2 rounded-xl px-4 py-3"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+              }}
+            >
+              <div className="flex-1 min-w-0">
+                <p
+                  className="text-xs mb-0.5"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  文件路径
+                </p>
+                <p
+                  className="text-sm font-mono font-medium truncate"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                >
+                  {lnkTarget.filePath}
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(lnkTarget.filePath);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
-                className="shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-[#fb6400]/20 hover:bg-[#fb6400]/30 text-[#fb6400]"
+                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
               >
-                {copied ? '✓ 已复制' : '复制路径'}
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? '已复制' : '复制路径'}</span>
               </button>
             </div>
           </div>
         )}
 
         {icons.length > 0 && (
-          <div className="glass-card p-6 animate-slide-up">
+          <div className="glass-card p-5 sm:p-6 animate-slide-up">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-white font-semibold">提取成功 · 共 {icons.length} 个图标</h2>
+              <h2
+                className="font-bold"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                提取成功 · 共 {icons.length} 个图标
+              </h2>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {icons.map((icon, i) => (
-                <div key={i} className="bg-white/5 rounded-xl p-4 text-center hover:bg-white/10 transition-colors">
+                <div
+                  key={i}
+                  className="rounded-2xl p-4 text-center transition-colors"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <div className="flex items-center justify-center h-24 mb-3">
                     <img
                       src={icon.url}
                       alt={`${icon.width}x${icon.height}`}
                       className="max-w-full max-h-full"
-                      style={{ imageRendering: icon.width <= 64 ? 'pixelated' : 'auto' }}
+                      style={{
+                        imageRendering: icon.width <= 64 ? 'pixelated' : 'auto',
+                      }}
                     />
                   </div>
-                  <p className="text-white text-sm font-medium mb-1">{icon.width} × {icon.height}</p>
-                  <p className="text-white/40 text-xs mb-3">{(icon.size / 1024).toFixed(1)} KB</p>
-                  <button
-                    onClick={() => handleDownload(icon)}
-                    className="w-full py-2 text-xs font-medium text-[#fb6400] bg-[#fb6400]/10 rounded-lg hover:bg-[#fb6400]/20 transition-colors"
+                  <p
+                    className="text-sm font-semibold font-mono mb-0.5"
+                    style={{ color: 'var(--home-text-primary)' }}
                   >
-                    下载 PNG
+                    {icon.width} × {icon.height}
+                  </p>
+                  <p
+                    className="text-xs font-mono mb-3"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    {(icon.size / 1024).toFixed(1)} KB
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(icon)}
+                    className="w-full py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl transition-opacity hover:opacity-90 cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--home-tag-bg)',
+                      border: '1px solid var(--home-tag-border)',
+                      color: 'var(--home-tag-ink)',
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>下载 PNG</span>
                   </button>
                 </div>
               ))}
@@ -747,9 +907,20 @@ export default function IconExtractPage() {
           </div>
         )}
 
-        <div className="glass-card p-6 mt-6 animate-slide-up" style={{ animationDelay: '100ms' }}>
-          <h3 className="text-white font-semibold mb-3">💡 使用说明</h3>
-          <ul className="space-y-2 text-white/50 text-sm">
+        <div
+          className="glass-card p-5 sm:p-6 mt-6 animate-slide-up"
+          style={{ animationDelay: '100ms' }}
+        >
+          <h3
+            className="font-bold mb-3"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            使用说明
+          </h3>
+          <ul
+            className="space-y-2 text-sm leading-relaxed"
+            style={{ color: 'var(--home-text-secondary)' }}
+          >
             <li>• 支持 EXE、DLL、ICO、CPL、SCR 等 PE 格式文件</li>
             <li>• 自动提取最大尺寸的图标（通常是 256×256 高清版）</li>
             <li>• LNK 快捷方式可解析目标路径，引导你上传源文件提取图标</li>
@@ -757,7 +928,7 @@ export default function IconExtractPage() {
             <li>• 文件仅在浏览器本地处理，不会上传到服务器</li>
           </ul>
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

@@ -15,7 +15,7 @@
 
 ## 3. UI 与数据联动规范
 
-- **视觉一致性**：首页已切换为去暖橙双主题体系（默认「晴空天蓝 / 深海星夜」，可选「森氧雾青 / 深松针青夜色」），所有首页工具卡片容器槽位高度必须一致；35 个子工具页与 `/feedback` 暂保留既有深色网格光晕皮肤（`#0a0a1a` + `#fb6400` 强调色）待二期统一换皮，首页与子工具页样式通过 `html[data-home-active='true']` 严格隔离、严禁串色。
+- **视觉一致性**：全站（首页、`/feedback`、`/tools/site/[slug]` 及全部站内子工具页，共 55 个工具）已统一为去暖橙双皮肤 × 浅/深双主题玻璃体系（默认「晴空天蓝 / 深海星夜」，可选「森氧雾青 / 深松针青夜色」），由 `app/layout.tsx` 全路由 pre-hydration 脚本 + `SiteThemeProvider` + `lib/site-prefs.ts` 驱动；所有首页工具卡片容器槽位高度必须一致，全局共享 `SiteGlassAssistant` 玻璃客服、`SiteCursorAndRipple` 硬件光标/水波纹与 `CardTransitionOverlay`（首页卡片 FLIP 全屏展开 + 返回轻淡出）；子页统一经由 `<ToolShell>`（纯 CSS 静态轻光雾底、`TechTitle`、玫瑰红收藏按钮 `--site-fav-heart`、皮肤/明暗快切与 `FullscreenButton`）渲染，重型画布页（`tianjige` / `earth-cannon`）保留沉浸暗色画布并在画布容器挂载 `.native-cursor` 与 `data-native-cursor="true"` 让位给原生光标。
 - **导航约束**：工具页面返回必须回到上级分类（`/?category=<id>`），禁止跳回“全部工具”。
 - **多份数据全量联动**：新增或变更工具必须在 `lib/tools.ts` 注册/更新，外部网站工具还需在 `lib/site-features.ts` 维护 features，并核对 `lib/faq.ts` 是否需补充或更新问答（这三份数据会全量注入 AI 客服 system prompt，任一份漏更都会导致客服答错或掉入兜底话术）；同时须同步更新首页展示与检索配置 `components/home/homeToolMeta.ts`、`components/home/homeToolIcons.ts`、`components/home/homeSearch.ts`。
 - **天机阁 / 3D 工具多处文案联动**：操作说明分散在 `components/tianjige/FirstGuide.tsx`、`components/tianjige/Scene3D.tsx`、`components/tianjige/SceneManager.tsx`、`PROJECT.md`、`lib/faq.ts`，修改交互时必须逐处核对同步。

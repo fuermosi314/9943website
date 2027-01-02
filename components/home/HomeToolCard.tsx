@@ -29,7 +29,13 @@ interface HomeToolCardProps {
   isFavorite: boolean;
   isFavoritesView?: boolean;
   onToggleFavorite: (toolId: string) => void;
-  onSelectTool: (tool: Tool, opts?: { openInNewTab?: boolean }) => void;
+  onSelectTool: (
+    tool: Tool,
+    opts?: {
+      openInNewTab?: boolean;
+      originRect?: { left: number; top: number; width: number; height: number };
+    }
+  ) => void;
   /** 动态顶部遮挡安全底线（顶栏 / 中屏顶排分类条最大 bottom + 缓冲），用于进卡一次锁定方向 */
   topSafeBoundary?: number;
   /** 任意弹层打开、收藏编辑态或长按拖拽态时抑制底层卡片悬停展开 */
@@ -57,11 +63,17 @@ interface HomeToolCardProps {
 /**
  * 强辨识度软件与外站的去外框高清透明底原生图标（矢量渲染，零模糊白底/黑框）
  */
-function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
+export function NativeBrandSvg({
+  brandId,
+  className = 'w-8 h-8',
+}: {
+  brandId: NativeBrandId;
+  className?: string;
+}) {
   switch (brandId) {
     case 'steam':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <defs>
             <linearGradient id="home-steam-grad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#122238" />
@@ -80,7 +92,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'everything':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <defs>
             <linearGradient id="home-ev-lens" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#FBBF24" />
@@ -94,7 +106,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'treesize':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <polygon points="16,3 6,16 11,16 7,24 25,24 21,16 26,16" fill="#2E8B57" />
           <rect x="14" y="24" width="4" height="5" rx="1" fill="#8B5A2B" />
           <path d="M16 3L21 16H16V3Z" fill="#4ADE80" fillOpacity="0.35" />
@@ -102,7 +114,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'steampp':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <defs>
             <linearGradient id="home-watt-g" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#38BDF8" />
@@ -114,7 +126,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'uuremote':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path d="M16 4L25 13L18 22L16 4Z" fill="#0066FF" />
           <path d="M4 17L19 14L27 18L13 25L4 17Z" fill="#00D2FF" fillOpacity="0.9" />
           <path d="M16 14L21 21L17 28L14 21L16 14Z" fill="#0052D9" />
@@ -122,7 +134,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'excalidraw':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path
             d="M7 23L22 8L25 11L10 26L5.5 27.5L7 23Z"
             fill="#6965DB"
@@ -136,7 +148,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'carbon':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <rect x="3" y="5" width="26" height="22" rx="5" fill="#18181B" />
           <circle cx="8" cy="10" r="1.6" fill="#FF5F56" />
           <circle cx="13" cy="10" r="1.6" fill="#FFBD2E" />
@@ -146,7 +158,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'codesandbox':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path
             d="M16 3L27.5 9.6V22.4L16 29L4.5 22.4V9.6L16 3Z"
             fill="none"
@@ -163,7 +175,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'photopea':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path
             d="M16 4C22.5 4 27 9 27 15.5C27 22.5 21.5 28 14.5 28C9 28 5 24 5 18.5C5 13 9 9.5 14 9.5C18 9.5 21 12.2 21 16C21 19.2 18.6 21.5 15.5 21.5C13 21.5 11.2 19.8 11.2 17.5"
             fill="none"
@@ -176,7 +188,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'virustotal':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path
             d="M5 6H27V26H5L14.5 16L5 6ZM9.6 9.2L17.4 16L9.6 22.8H23.8V9.2H9.6Z"
             fill="#394EFF"
@@ -185,7 +197,7 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'pdf24':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <rect x="4" y="4" width="24" height="24" rx="6" fill="#2563EB" />
           <text
             x="16"
@@ -202,23 +214,16 @@ function NativeBrandSvg({ brandId }: { brandId: NativeBrandId }) {
       );
     case 'learngitbranching':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path d="M9 7V25M9 17C9 12 22 14 22 9" stroke="#F05032" strokeWidth="2.6" strokeLinecap="round" fill="none" />
           <circle cx="9" cy="7" r="3" fill="#F05032" />
           <circle cx="9" cy="25" r="3" fill="#F05032" />
           <circle cx="22" cy="9" r="3" fill="#22C55E" />
         </svg>
       );
-    case 'valorant-sens':
-      return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
-          <path d="M4 8.5L14.5 23.5H19L8.5 8.5H4Z" fill="#FA4454" />
-          <path d="M28 8.5L19.5 20.5H24L28 14.8V8.5Z" fill="#FA4454" />
-        </svg>
-      );
     case 'runoob':
       return (
-        <svg viewBox="0 0 32 32" className="w-8 h-8" aria-hidden="true">
+        <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
           <path
             d="M16 5C10 6.5 6 12 6 18.5C6 23.5 10.5 27 16 27C21.5 27 26 23.5 26 18.5C26 12 22 6.5 16 5Z"
             fill="#65A30D"
@@ -346,7 +351,16 @@ export default function HomeToolCard({
     }
 
     e.preventDefault();
-    onSelectTool(tool, { openInNewTab: false });
+    const rawRect = (cardRef.current || slotRef.current)?.getBoundingClientRect();
+    const originRect = rawRect
+      ? {
+          left: rawRect.left,
+          top: rawRect.top,
+          width: rawRect.width,
+          height: rawRect.height,
+        }
+      : undefined;
+    onSelectTool(tool, { openInNewTab: false, originRect });
   };
 
   const handlePrimaryLinkAuxClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -496,16 +510,16 @@ export default function HomeToolCard({
               }
             >
               {showNativeIcon ? (
-                meta.nativeBrandId ? (
-                  <NativeBrandSvg brandId={meta.nativeBrandId} />
-                ) : (
+                meta.nativeImageSrc ? (
                   <img
                     src={meta.nativeImageSrc}
                     alt=""
                     draggable={false}
-                    className="w-8 h-8 object-contain"
+                    className="w-8 h-8 object-contain rounded-lg"
                   />
-                )
+                ) : meta.nativeBrandId ? (
+                  <NativeBrandSvg brandId={meta.nativeBrandId} />
+                ) : null
               ) : (
                 <Icon
                   className={`w-5 h-5 ${
@@ -651,28 +665,32 @@ export default function HomeToolCard({
                     aria-label={isFavorite ? `取消收藏 ${tool.name}` : `收藏 ${tool.name}`}
                     aria-pressed={isFavorite}
                     data-testid={`home-fav-${tool.id}`}
+                    data-favorited={isFavorite ? 'true' : 'false'}
                     className={`${
                       isDesktopViewport ? 'w-7 h-7' : 'w-8 h-8'
-                    } rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                    } rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer ${
                       !isDesktopViewport || isFavorite || hovered
                         ? 'opacity-100'
                         : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100'
                     }`}
                     style={{
                       backgroundColor: isFavorite
-                        ? 'var(--home-fav-bg)'
+                        ? 'var(--site-fav-heart-bg)'
                         : 'var(--home-chip-muted-bg)',
                       border: isFavorite
-                        ? '1px solid var(--home-fav-border)'
-                        : '1px solid transparent',
+                        ? '1px solid var(--site-fav-heart-border)'
+                        : '1px solid var(--home-border-subtle)',
+                      boxShadow: isFavorite
+                        ? '0 0 12px var(--site-fav-heart-glow)'
+                        : 'none',
                     }}
                   >
                     <Heart
-                      className="w-3.5 h-3.5 transition-colors duration-150"
+                      className="w-3.5 h-3.5 transition-transform duration-150"
                       fill={isFavorite ? 'currentColor' : 'none'}
                       style={{
                         color: isFavorite
-                          ? 'var(--home-accent-ink)'
+                          ? 'var(--site-fav-heart)'
                           : 'var(--home-text-secondary)',
                       }}
                       strokeWidth={1.9}

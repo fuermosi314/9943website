@@ -1,10 +1,10 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
 import QRCode from 'qrcode';
+import { Download, QrCode } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import { useToolHistory } from '@/lib/useToolHistory';
 
 export default function QRCodeGenerator() {
   useToolHistory('qrcode');
@@ -42,114 +42,222 @@ export default function QRCodeGenerator() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="entertainment" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">二维码生成</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
+    <ToolShell
+      title="二维码生成"
+      toolId="qrcode"
+      category="entertainment"
+      maxWidth="4xl"
+      icon={
+        <QrCode
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Settings */}
+          <div className="glass-card p-5 sm:p-6">
+            <h2
+              className="text-base font-bold mb-5"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              设置
+            </h2>
 
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Settings */}
-            <div className="glass-card p-6">
-              <h2 className="text-base font-semibold text-white mb-6">设置</h2>
-
-              <div className="space-y-5">
-                <div>
-                  <label className="block text-sm font-medium text-white/70 mb-2">内容</label>
+            <div className="space-y-5">
+              <div>
+                <label
+                  htmlFor="qr-content"
+                  className="block text-sm font-medium mb-2"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  内容
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-3.5 py-2.5"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <textarea
+                    id="qr-content"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="输入网址或文本..."
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none"
+                    className="site-focus-inner w-full bg-transparent text-sm resize-none"
+                    style={{ color: 'var(--home-text-primary)' }}
                     rows={3}
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-white/70 mb-2">
-                    尺寸: {size}px
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label
+                    htmlFor="qr-size"
+                    className="text-sm font-medium"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    尺寸
                   </label>
-                  <input
-                    type="range"
-                    min="100"
-                    max="400"
-                    step="10"
-                    value={size}
-                    onChange={(e) => setSize(Number(e.target.value))}
-                    className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#fb6400]"
-                  />
+                  <span
+                    className="text-sm font-bold font-mono tabular-nums"
+                    style={{ color: 'var(--home-accent-ink)' }}
+                  >
+                    {size}px
+                  </span>
                 </div>
+                <input
+                  id="qr-size"
+                  type="range"
+                  min="100"
+                  max="400"
+                  step="10"
+                  value={size}
+                  onChange={(e) => setSize(Number(e.target.value))}
+                  className="w-full h-2 rounded-full cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-chip-muted-bg)',
+                    accentColor: 'var(--home-accent)',
+                  }}
+                />
+              </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-white/70 mb-2">前景色</label>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="qr-fg"
+                    className="block text-sm font-medium mb-2"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    前景色
+                  </label>
+                  <div
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
                     <input
+                      id="qr-fg"
                       type="color"
                       value={color}
                       onChange={(e) => setColor(e.target.value)}
-                      className="w-full h-10 bg-white/5 border border-white/10 rounded-xl cursor-pointer"
+                      className="w-7 h-7 rounded-md border-0 bg-transparent cursor-pointer"
                     />
+                    <span
+                      className="text-xs font-mono uppercase"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      {color}
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-white/70 mb-2">背景色</label>
+                </div>
+                <div>
+                  <label
+                    htmlFor="qr-bg"
+                    className="block text-sm font-medium mb-2"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    背景色
+                  </label>
+                  <div
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
                     <input
+                      id="qr-bg"
                       type="color"
                       value={bgColor}
                       onChange={(e) => setBgColor(e.target.value)}
-                      className="w-full h-10 bg-white/5 border border-white/10 rounded-xl cursor-pointer"
+                      className="w-7 h-7 rounded-md border-0 bg-transparent cursor-pointer"
                     />
+                    <span
+                      className="text-xs font-mono uppercase"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      {bgColor}
+                    </span>
                   </div>
                 </div>
-
-                <button
-                  onClick={generateQRCode}
-                  className="w-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
-                >
-                  生成二维码
-                </button>
               </div>
+
+              <button
+                type="button"
+                onClick={generateQRCode}
+                disabled={!text.trim()}
+                className="w-full py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
+              >
+                生成二维码
+              </button>
             </div>
+          </div>
 
-            {/* Preview */}
-            <div className="glass-card p-6 flex flex-col">
-              <h2 className="text-base font-semibold text-white mb-6">预览</h2>
+          {/* Preview */}
+          <div className="glass-card p-5 sm:p-6 flex flex-col">
+            <h2
+              className="text-base font-bold mb-5"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              预览
+            </h2>
 
-              <div className="flex-1 flex items-center justify-center">
-                {qrCodeUrl ? (
-                  <div className="text-center animate-fade-in">
-                    <div className="bg-white p-4 rounded-2xl shadow-2xl mb-6 inline-block">
-                      <img src={qrCodeUrl} alt="二维码" className="mx-auto" />
-                    </div>
+            <div className="flex-1 flex items-center justify-center">
+              {qrCodeUrl ? (
+                <div className="text-center animate-fade-in">
+                  <div className="bg-white p-4 rounded-2xl shadow-lg mb-6 inline-block border border-black/5">
+                    <img src={qrCodeUrl} alt="二维码" className="mx-auto" />
+                  </div>
+                  <div>
                     <button
+                      type="button"
                       onClick={handleDownload}
-                      className="bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white px-8 py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
+                      className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-btn-primary-bg)',
+                        color: 'var(--home-btn-primary-fg)',
+                      }}
                     >
-                      下载二维码
+                      <Download className="w-4 h-4" />
+                      <span>下载二维码</span>
                     </button>
                   </div>
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                      <svg className="w-8 h-8 text-white/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                      </svg>
-                    </div>
-                    <p className="text-white/30 text-sm">输入内容后点击生成</p>
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <div
+                    className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+                    style={{
+                      background: 'var(--home-icon-bg)',
+                      border: '1px solid var(--home-icon-border)',
+                      color: 'var(--home-accent-ink)',
+                    }}
+                  >
+                    <QrCode className="w-8 h-8" strokeWidth={1.6} />
                   </div>
-                )}
-              </div>
+                  <p
+                    className="text-sm"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    输入内容后点击生成
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

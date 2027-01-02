@@ -216,7 +216,9 @@ function CustomPreview({ shape, w, h, d, color }: {
       ref={canvasRef}
       width={160}
       height={120}
-      className="w-full rounded-lg bg-black/30 border border-white/10"
+      className="native-cursor w-full rounded-lg border border-[var(--home-border-subtle)]"
+      style={{ backgroundColor: '#121a29' }}
+      data-native-cursor="true"
     />
   );
 }
@@ -294,59 +296,84 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
   if (!show) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
+      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      onClick={onClose}
+    >
       <style>{`.furniture-picker-tabs::-webkit-scrollbar{display:none}`}</style>
-      <div className="bg-[#1a1a2e] rounded-t-2xl sm:rounded-2xl border border-white/10 w-full sm:max-w-lg max-h-[80vh] sm:max-h-[70vh] overflow-y-auto p-4">
+      <div
+        className="rounded-t-2xl sm:rounded-2xl border w-full sm:max-w-lg max-h-[80vh] sm:max-h-[75vh] overflow-y-auto p-4 shadow-2xl"
+        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-white font-bold">添加家具</h3>
-          <button onClick={onClose}
-            className="text-white/50 hover:text-white text-xl">&times;</button>
+          <h3 className="text-[var(--home-text-primary)] font-bold">添加家具</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--home-chip-muted-bg)] text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] text-xl cursor-pointer"
+            aria-label="关闭添加家具"
+          >
+            &times;
+          </button>
         </div>
 
         {/* 搜索框 */}
-        <div className="mb-3">
-          <input type="text" placeholder="🔍 搜索家具..."
-            value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-black/30 backdrop-blur text-white px-3 py-2 rounded-lg border border-white/20 text-sm placeholder-white/40 focus:border-[#fb6400] outline-none" />
+        <div className="mb-3 site-focus-shell rounded-xl bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
+          <input
+            type="text"
+            placeholder="🔍 搜索家具..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="site-focus-inner w-full bg-transparent text-[var(--home-text-primary)] px-3 py-2 rounded-xl text-base sm:text-sm placeholder:text-[var(--home-text-secondary)]/70"
+          />
         </div>
 
         {/* 场景标签 */}
         <div className="relative scroll-fade-right">
-        <div className="furniture-picker-tabs mb-4 overflow-x-auto -mx-4 px-4" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
-          <div className="flex gap-2 w-max">
-            {SCENE_TABS.map(s => (
-              <button key={s.key} onClick={() => setActiveScene(s.key)}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors border ${
-                  activeScene === s.key
-                    ? 'bg-[#fb6400]/20 border-[#fb6400] text-white'
-                    : 'bg-black/20 border-white/10 text-white/60 hover:border-white/30'
-                }`}>
-                <span>{s.emoji}</span>
-                <span>{s.label}</span>
-              </button>
-            ))}
+          <div className="furniture-picker-tabs mb-4 overflow-x-auto -mx-4 px-4" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
+            <div className="flex gap-2 w-max">
+              {SCENE_TABS.map(s => (
+                <button
+                  type="button"
+                  key={s.key}
+                  onClick={() => setActiveScene(s.key)}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors border cursor-pointer ${
+                    activeScene === s.key
+                      ? 'bg-[var(--home-btn-primary-bg)] border-transparent text-[var(--home-btn-primary-fg)] font-medium'
+                      : 'bg-[var(--home-chip-muted-bg)] border-[var(--home-border-subtle)] text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] hover:border-[var(--home-accent)]'
+                  }`}
+                >
+                  <span>{s.emoji}</span>
+                  <span>{s.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
         </div>
 
         {/* Furniture list - grouped or flat */}
         {displayTypes.length === 0 ? (
-          <p className="text-white/30 text-sm text-center py-8">未找到匹配的家具</p>
+          <p className="text-[var(--home-text-secondary)] text-sm text-center py-8">未找到匹配的家具</p>
         ) : groupedTypes ? (
-          // Grouped by sub-category
           <div className="space-y-4">
             {groupedTypes.map(group => (
               <div key={group.label}>
-                <h4 className="text-white/40 text-xs mb-2 px-1">{group.label}</h4>
+                <h4 className="text-[var(--home-text-secondary)] text-xs mb-2 px-1 font-medium">{group.label}</h4>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {group.types.map(type => {
                     const def = FURNITURE_DEFAULTS[type];
                     return (
-                      <button key={type} onClick={() => onAdd(type)}
-                        className="glass-card p-3 rounded-xl text-center hover:border-[#fb6400]/30 transition-colors">
+                      <button
+                        type="button"
+                        key={type}
+                        onClick={() => onAdd(type)}
+                        className="glass-card p-3 rounded-xl text-center hover:border-[var(--home-accent)] transition-colors cursor-pointer"
+                      >
                         <div className="text-2xl mb-1">{def.emoji}</div>
-                        <div className="text-white text-xs">{def.name}</div>
-                        <div className="text-white/30 text-[10px] mt-0.5">{def.w}×{def.d}m</div>
+                        <div className="text-[var(--home-text-primary)] text-xs font-medium">{def.name}</div>
+                        <div className="text-[var(--home-text-secondary)] text-[10px] mt-0.5">{def.w}×{def.d}m</div>
                       </button>
                     );
                   })}
@@ -355,16 +382,19 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
             ))}
           </div>
         ) : (
-          // Flat list (all tab or searching)
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {displayTypes.map(type => {
               const def = FURNITURE_DEFAULTS[type];
               return (
-                <button key={type} onClick={() => onAdd(type)}
-                  className="glass-card p-3 rounded-xl text-center hover:border-[#fb6400]/30 transition-colors">
+                <button
+                  type="button"
+                  key={type}
+                  onClick={() => onAdd(type)}
+                  className="glass-card p-3 rounded-xl text-center hover:border-[var(--home-accent)] transition-colors cursor-pointer"
+                >
                   <div className="text-2xl mb-1">{def.emoji}</div>
-                  <div className="text-white text-xs">{def.name}</div>
-                  <div className="text-white/30 text-[10px] mt-0.5">{def.w}×{def.d}m</div>
+                  <div className="text-[var(--home-text-primary)] text-xs font-medium">{def.name}</div>
+                  <div className="text-[var(--home-text-secondary)] text-[10px] mt-0.5">{def.w}×{def.d}m</div>
                 </button>
               );
             })}
@@ -372,12 +402,15 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
         )}
 
         {/* Custom furniture section */}
-        <div className="border-t border-white/10 mt-4 pt-4">
-          <button onClick={() => setShowCustom(!showCustom)}
-            className="w-full glass-card p-3 rounded-xl text-center hover:border-[#fb6400]/30 transition-colors flex items-center justify-center gap-2">
+        <div className="border-t mt-4 pt-4" style={{ borderColor: 'var(--home-divider)' }}>
+          <button
+            type="button"
+            onClick={() => setShowCustom(!showCustom)}
+            className="w-full glass-card p-3 rounded-xl text-center hover:border-[var(--home-accent)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
             <span className="text-xl">🔧</span>
-            <span className="text-white text-sm font-medium">自定义家具</span>
-            <span className="text-white/40 text-xs">{showCustom ? '▲' : '▼'}</span>
+            <span className="text-[var(--home-text-primary)] text-sm font-medium">自定义家具</span>
+            <span className="text-[var(--home-text-secondary)] text-xs">{showCustom ? '▲' : '▼'}</span>
           </button>
 
           {showCustom && (
@@ -387,26 +420,36 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
 
               {/* Name */}
               <div>
-                <label className="text-white/50 text-xs block mb-1">名称</label>
-                <input type="text" value={customName} onChange={e => setCustomName(e.target.value)}
-                  className="w-full bg-black/30 text-white px-3 py-1.5 rounded-lg border border-white/20 text-sm focus:border-[#fb6400] outline-none" />
+                <label className="text-[var(--home-text-secondary)] text-xs block mb-1 font-medium">名称</label>
+                <div className="site-focus-shell rounded-xl bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
+                  <input
+                    type="text"
+                    value={customName}
+                    onChange={e => setCustomName(e.target.value)}
+                    className="site-focus-inner w-full bg-transparent text-[var(--home-text-primary)] px-3 py-1.5 rounded-xl text-base sm:text-sm"
+                  />
+                </div>
               </div>
 
               {/* Shape */}
               <div>
-                <label className="text-white/50 text-xs block mb-1">形状</label>
+                <label className="text-[var(--home-text-secondary)] text-xs block mb-1 font-medium">形状</label>
                 <div className="flex gap-2">
                   {([
                     { shape: 'box' as const, emoji: '🟦', label: '方块' },
                     { shape: 'cylinder' as const, emoji: '🟢', label: '圆柱' },
-                    { shape: 'l-shape' as const, emoji: '🟧', label: 'L形' },
+                    { shape: 'l-shape' as const, emoji: '🟨', label: 'L形' },
                   ]).map(s => (
-                    <button key={s.shape} onClick={() => setCustomShape(s.shape)}
-                      className={`flex-1 py-2 rounded-lg text-xs text-center transition-colors border ${
+                    <button
+                      type="button"
+                      key={s.shape}
+                      onClick={() => setCustomShape(s.shape)}
+                      className={`flex-1 py-2 rounded-xl text-xs text-center transition-colors border cursor-pointer ${
                         customShape === s.shape
-                          ? 'bg-[#fb6400]/20 border-[#fb6400] text-white'
-                          : 'bg-black/20 border-white/10 text-white/60 hover:border-white/30'
-                      }`}>
+                          ? 'bg-[var(--home-tag-bg)] border-[var(--home-accent)] text-[var(--home-accent-ink)] font-medium'
+                          : 'bg-[var(--home-chip-muted-bg)] border-[var(--home-border-subtle)] text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)]'
+                      }`}
+                    >
                       <div className="text-lg">{s.emoji}</div>
                       <div>{s.label}</div>
                     </button>
@@ -416,39 +459,70 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
 
               {/* Size */}
               <div>
-                <label className="text-white/50 text-xs block mb-1">尺寸 (米)</label>
+                <label className="text-[var(--home-text-secondary)] text-xs block mb-1 font-medium">尺寸 (米)</label>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <span className="text-white/40 text-xs">宽</span>
-                    <input type="number" value={customW} min={0.2} max={3.0} step={0.1}
-                      onChange={e => setCustomW(Math.max(0.2, Math.min(3.0, Number(e.target.value))))}
-                      className="w-full bg-black/30 text-white px-2 py-1 rounded-lg border border-white/20 text-sm focus:border-[#fb6400] outline-none" />
+                    <span className="text-[var(--home-text-secondary)] text-xs">宽</span>
+                    <div className="site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] mt-0.5">
+                      <input
+                        type="number"
+                        value={customW}
+                        min={0.2}
+                        max={3.0}
+                        step={0.1}
+                        onChange={e => setCustomW(Math.max(0.2, Math.min(3.0, Number(e.target.value))))}
+                        className="site-focus-inner w-full bg-transparent text-[var(--home-text-primary)] px-2 py-1 rounded-lg text-sm"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <span className="text-white/40 text-xs">高</span>
-                    <input type="number" value={customH} min={0.2} max={3.0} step={0.1}
-                      onChange={e => setCustomH(Math.max(0.2, Math.min(3.0, Number(e.target.value))))}
-                      className="w-full bg-black/30 text-white px-2 py-1 rounded-lg border border-white/20 text-sm focus:border-[#fb6400] outline-none" />
+                    <span className="text-[var(--home-text-secondary)] text-xs">高</span>
+                    <div className="site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] mt-0.5">
+                      <input
+                        type="number"
+                        value={customH}
+                        min={0.2}
+                        max={3.0}
+                        step={0.1}
+                        onChange={e => setCustomH(Math.max(0.2, Math.min(3.0, Number(e.target.value))))}
+                        className="site-focus-inner w-full bg-transparent text-[var(--home-text-primary)] px-2 py-1 rounded-lg text-sm"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <span className="text-white/40 text-xs">深</span>
-                    <input type="number" value={customD} min={0.2} max={3.0} step={0.1}
-                      onChange={e => setCustomD(Math.max(0.2, Math.min(3.0, Number(e.target.value))))}
-                      className="w-full bg-black/30 text-white px-2 py-1 rounded-lg border border-white/20 text-sm focus:border-[#fb6400] outline-none" />
+                    <span className="text-[var(--home-text-secondary)] text-xs">深</span>
+                    <div className="site-focus-shell rounded-lg bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] mt-0.5">
+                      <input
+                        type="number"
+                        value={customD}
+                        min={0.2}
+                        max={3.0}
+                        step={0.1}
+                        onChange={e => setCustomD(Math.max(0.2, Math.min(3.0, Number(e.target.value))))}
+                        className="site-focus-inner w-full bg-transparent text-[var(--home-text-primary)] px-2 py-1 rounded-lg text-sm"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Color */}
               <div>
-                <label className="text-white/50 text-xs block mb-1">颜色</label>
-                <input type="color" value={customColor} onChange={e => setCustomColor(e.target.value)}
-                  className="w-full h-8 rounded-lg border border-white/20 cursor-pointer bg-transparent" />
+                <label className="text-[var(--home-text-secondary)] text-xs block mb-1 font-medium">颜色</label>
+                <input
+                  type="color"
+                  value={customColor}
+                  onChange={e => setCustomColor(e.target.value)}
+                  className="w-full h-9 rounded-lg border border-[var(--home-border-subtle)] cursor-pointer bg-transparent"
+                />
               </div>
 
               {/* Add button */}
-              <button onClick={() => onAddCustom(customName, customShape, customW, customH, customD, customColor)}
-                className="w-full py-2.5 bg-[#fb6400] hover:bg-[#e55a00] text-white rounded-xl text-sm font-medium transition-colors">
+              <button
+                type="button"
+                onClick={() => onAddCustom(customName, customShape, customW, customH, customD, customColor)}
+                className="w-full py-2.5 bg-[var(--home-btn-primary-bg)] text-[var(--home-btn-primary-fg)] hover:opacity-90 rounded-xl text-sm font-medium transition-opacity cursor-pointer"
+              >
                 添加到场景
               </button>
             </div>

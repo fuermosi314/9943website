@@ -1,9 +1,10 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { Check, Maximize2, Upload } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 
 export default function ImageResize() {
@@ -96,181 +97,277 @@ export default function ImageResize() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="image" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">图片调整大小</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
+    <ToolShell
+      title="图片调整大小"
+      toolId="image-resize"
+      category="image"
+      maxWidth="4xl"
+      icon={
+        <Maximize2
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {/* Upload Area */}
+        <div
+          className="glass-card p-6 sm:p-8 cursor-pointer transition-all duration-200"
+          style={
+            isDragging
+              ? {
+                  borderColor: 'var(--home-accent)',
+                  backgroundColor: 'var(--home-tag-bg)',
+                }
+              : undefined
+          }
+          onClick={() => fileInputRef.current?.click()}
+          {...dropProps}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
+          {preview ? (
+            <div className="p-2 sm:p-4">
+              <img
+                src={preview}
+                alt="预览"
+                className="max-h-64 mx-auto rounded-xl shadow-lg"
+              />
+              <p
+                className="text-center text-sm font-mono mt-2.5"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                {imageSize.width} × {imageSize.height} 像素
+              </p>
+            </div>
+          ) : (
+            <div className="py-10 sm:py-12 text-center">
+              <div
+                className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+                style={{
+                  background: 'var(--home-icon-bg)',
+                  border: '1px solid var(--home-icon-border)',
+                  color: 'var(--home-accent-ink)',
+                }}
+              >
+                <Upload className="w-7 h-7" strokeWidth={1.8} />
+              </div>
+              <p
+                className="font-semibold mb-1.5"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴
+              </p>
+              <p
+                className="text-sm"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                支持各种常见图片格式，输出为 PNG
+              </p>
+            </div>
+          )}
         </div>
-      </header>
 
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          {/* Upload Area */}
-          <div
-            className={`glass-card p-8 cursor-pointer transition-all duration-300 ${
-              isDragging
-                ? 'border-[#fb6400] bg-[#fb6400]/10'
-                : 'hover:border-white/20'
-            }`}
-            onClick={() => fileInputRef.current?.click()}
-            {...dropProps}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {preview ? (
-              <div className="p-4">
-                <img
-                  src={preview}
-                  alt="预览"
-                  className="max-h-64 mx-auto rounded-xl shadow-2xl"
-                />
-                <p className="text-center text-sm text-white/50 mt-2">
-                  {imageSize.width} x {imageSize.height} 像素
-                </p>
-              </div>
-            ) : (
-              <div className="py-12 text-center">
-                <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                  <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <p className="text-white/70 font-medium mb-1">点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴</p>
-                <p className="text-sm text-white/40">支持各种常见图片格式，输出为 PNG</p>
-              </div>
-            )}
+        {error && (
+          <div className="mt-4">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
           </div>
+        )}
 
-          {error && <p className="text-center text-sm text-red-400 mt-3">{error}</p>}
+        {/* Resize Settings */}
+        {file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <div className="flex items-center justify-between mb-4">
+              <span
+                className="text-sm font-semibold"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                调整大小
+              </span>
+              <span
+                className="text-sm font-mono tabular-nums"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                原始尺寸: {imageSize.width} × {imageSize.height}
+              </span>
+            </div>
 
-          {/* Resize Settings */}
-          {file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-medium text-white/70">调整大小</span>
-                <span className="text-sm text-white/50">
-                  原始尺寸: {imageSize.width} x {imageSize.height}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label className="block text-sm text-white/50 mb-1">宽度 (px)</label>
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label
+                  className="block text-xs font-medium mb-1.5"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  宽度 (px)
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-3.5 py-2"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <input
                     type="number"
                     value={newWidth || ''}
                     onChange={(e) => handleWidthChange(e.target.value)}
-                    className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:border-[#fb6400] focus:outline-none transition-colors"
+                    className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                    style={{ color: 'var(--home-text-primary)' }}
                     min="1"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm text-white/50 mb-1">高度 (px)</label>
+              </div>
+              <div>
+                <label
+                  className="block text-xs font-medium mb-1.5"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  高度 (px)
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-3.5 py-2"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <input
                     type="number"
                     value={newHeight || ''}
                     onChange={(e) => handleHeightChange(e.target.value)}
-                    className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:border-[#fb6400] focus:outline-none transition-colors"
+                    className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                    style={{ color: 'var(--home-text-primary)' }}
                     min="1"
                   />
                 </div>
               </div>
-
-              <label className="flex items-center space-x-3 mb-6 cursor-pointer group">
-                <div className="relative">
-                  <input
-                    type="checkbox"
-                    checked={lockRatio}
-                    onChange={(e) => setLockRatio(e.target.checked)}
-                    className="sr-only"
-                  />
-                  <div
-                    className={`w-5 h-5 rounded border-2 transition-all duration-200 flex items-center justify-center ${
-                      lockRatio
-                        ? 'bg-[#fb6400] border-[#fb6400]'
-                        : 'border-white/30 group-hover:border-white/50'
-                    }`}
-                  >
-                    {lockRatio && (
-                      <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    )}
-                  </div>
-                </div>
-                <span className="text-sm text-white/70 group-hover:text-white/90 transition-colors">
-                  锁定宽高比
-                </span>
-              </label>
-
-              <div className="flex space-x-3">
-                <button
-                  onClick={handleResize}
-                  disabled={newWidth <= 0 || newHeight <= 0}
-                  className="flex-1 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  调整大小
-                </button>
-                <button
-                  onClick={() => {
-                    setFile(null);
-                    setPreview('');
-                    setResized('');
-                    setNewWidth(0);
-                    setNewHeight(0);
-                  }}
-                  className="px-6 py-3 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/70"
-                >
-                  重置
-                </button>
-              </div>
             </div>
-          )}
 
-          {/* Result */}
-          {resized && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-2">
-                  <div className="w-6 h-6 bg-green-500/20 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <span className="font-medium text-white">调整完成</span>
+            <label className="inline-flex items-center gap-2.5 mb-6 cursor-pointer select-none">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={lockRatio}
+                  onChange={(e) => setLockRatio(e.target.checked)}
+                  className="sr-only"
+                />
+                <div
+                  className="w-5 h-5 rounded-md transition-all duration-150 flex items-center justify-center"
+                  style={
+                    lockRatio
+                      ? {
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                          border: '1px solid transparent',
+                        }
+                      : {
+                          backgroundColor: 'var(--home-input-bg)',
+                          border: '1.5px solid var(--home-border-strong)',
+                        }
+                  }
+                >
+                  {lockRatio && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
                 </div>
-                <span className="text-sm text-white/50">
-                  {newWidth} x {newHeight} 像素
-                </span>
               </div>
-
-              <img
-                src={resized}
-                alt="调整后"
-                className="max-h-64 mx-auto rounded-xl shadow-2xl mb-6"
-              />
-
-              <button
-                onClick={handleDownload}
-                className="w-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
+              <span
+                className="text-sm font-medium"
+                style={{ color: 'var(--home-text-primary)' }}
               >
-                下载调整后的图片
+                锁定宽高比
+              </span>
+            </label>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleResize}
+                disabled={newWidth <= 0 || newHeight <= 0}
+                className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
+              >
+                调整大小
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFile(null);
+                  setPreview('');
+                  setResized('');
+                  setNewWidth(0);
+                  setNewHeight(0);
+                }}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
+                重置
               </button>
             </div>
-          )}
-        </div>
-      </main>
-    </div>
+          </div>
+        )}
+
+        {/* Result */}
+        {resized && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-6 h-6 rounded-full flex items-center justify-center"
+                  style={{
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    color: '#059669',
+                  }}
+                >
+                  <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                </div>
+                <span
+                  className="font-semibold"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  调整完成
+                </span>
+              </div>
+              <span
+                className="text-sm font-mono tabular-nums"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                {newWidth} × {newHeight} 像素
+              </span>
+            </div>
+
+            <img
+              src={resized}
+              alt="调整后"
+              className="max-h-64 mx-auto rounded-xl shadow-lg mb-6"
+            />
+
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="w-full py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-btn-primary-bg)',
+                color: 'var(--home-btn-primary-fg)',
+              }}
+            >
+              下载调整后的图片
+            </button>
+          </div>
+        )}
+      </div>
+    </ToolShell>
   );
 }

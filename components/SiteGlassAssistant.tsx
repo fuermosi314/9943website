@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -12,19 +13,14 @@ import {
   X,
 } from 'lucide-react';
 import { tools, type Tool } from '@/lib/tools';
-import { getHomeToolLucideIcon } from './homeToolIcons';
-import { getHomeToolMeta } from './homeToolMeta';
+import { getHomeToolLucideIcon } from './home/homeToolIcons';
+import { getHomeToolMeta } from './home/homeToolMeta';
+import { useSiteTheme } from './SiteThemeProvider';
 
 interface ChatMessage {
   id: number;
   role: 'user' | 'assistant';
   content: string;
-}
-
-interface HomeGlassAssistantProps {
-  open: boolean;
-  onOpenChange: (next: boolean) => void;
-  onSelectTool: (tool: Tool) => void;
 }
 
 const MAX_INPUT = 1000;
@@ -150,15 +146,21 @@ function ThinkingTimer() {
 }
 
 /**
- * 正式首页双形态玻璃 AI 客服（直连真实 `/api/chat` 流式 SSE，不写任何本地聊天存储）
- * - 桌面端（>=1024px）：右下角低调磨砂玻璃入口 → 悬浮磨砂聊天面板
- * - 移动端（<1024px）：由底部 Dock 第 4 项唤起半屏磨砂玻璃抽屉
+ * 9943 全站通用双形态玻璃 AI 客服（挂载于 app/layout.tsx，直连真实 `/api/chat` 流式 SSE）
+ * - 桌面端（>=1024px）：全站右下角低调磨砂玻璃悬浮球（bottom-6 right-6，z-40）→ 悬浮磨砂聊天面板（z-[95]）
+ * - 移动端（<1024px）：
+ *   - 首页（`/`）：由底部 Dock 第 4 项唤起半屏磨砂玻璃抽屉
+ *   - 子工具页与反馈页（`pathname !== '/'`）：右下角双主题玻璃悬浮球（高度 48px，位于 bottom 1.5rem + safe-area，严守页面级 FAB 的 bottom: calc(6rem + safe-area) 避让契约）→ 半屏磨砂抽屉
  */
-export default function HomeGlassAssistant({
-  open,
-  onOpenChange,
-  onSelectTool,
-}: HomeGlassAssistantProps) {
+export default function SiteGlassAssistant() {
+  const pathname = usePathname();
+  const isHome = pathname === '/';
+  const {
+    assistantOpen: open,
+    setAssistantOpen: onOpenChange,
+    selectRecommendedTool: onSelectTool,
+  } = useSiteTheme();
+
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -181,6 +183,26 @@ export default function HomeGlassAssistant({
       abortRef.current = null;
     };
   }, []);
+
+  // 路由切换时，移动端自动收起半屏抽屉，避免 body scroll lock 残留
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      onOpenChange(false);
+    }
+  }, [pathname, onOpenChange]);
+
+  // 子页按 Esc 快速收起客服面板（首页由 HomeShowcase 统一按弹窗优先级处理）
+  useEffect(() => {
+    if (isHome || !open) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        e.preventDefault();
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isHome, open, onOpenChange]);
 
   // Mobile (<1024px): lock body scroll when half-screen sheet opens and restore exact scrollY on close
   useEffect(() => {
@@ -293,7 +315,6 @@ export default function HomeGlassAssistant({
     };
 
     try {
-      // 排除本地开场白（slice(1)），与后端 /api/chat 协议完全一致
       const payloadMessages = withUser
         .slice(1)
         .map(({ role, content }) => ({ role, content }));
@@ -381,7 +402,6 @@ export default function HomeGlassAssistant({
     }
   };
 
-  // 为每条助手消息缓存解析出的站内推荐工具列表
   const messageRecommendations = useMemo(() => {
     const map = new Map<number, Tool[]>();
     for (const msg of messages) {
@@ -442,7 +462,6 @@ export default function HomeGlassAssistant({
               </div>
             )}
 
-            {/* 自动解析出的可点击推荐工具小卡 */}
             {recs && recs.length > 0 && (
               <div className="w-full space-y-1.5">
                 {recs.map((tool) => {
@@ -501,14 +520,12 @@ export default function HomeGlassAssistant({
         );
       })}
 
-      {/* 尚未收到首字时显示实时思考计时条 */}
       {loading && messages[messages.length - 1]?.content === '' && (
         <div className="flex justify-start">
           <ThinkingTimer />
         </div>
       )}
 
-      {/* 限流 / 网络异常友好提示 */}
       {error && (
         <div className="flex justify-start">
           <div
@@ -529,9 +546,10 @@ export default function HomeGlassAssistant({
 
   return (
     <>
-      {/* Desktop (>=1024px): Bottom-Right Independent Frosted-Glass Trigger & Panel */}
+      {/* Desktop (>=1024px): Bottom-Right Frosted-Glass Trigger (z-40) & Panel (z-[95]) */}
       <div
-        className="hidden lg:block fixed bottom-6 right-6 z-40"
+        className={`hidden lg:block fixed bottom-6 right-6 ${open ? 'z-[95]' : 'z-40'}`}
+        style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
         data-testid="home-glass-assistant"
       >
         <AnimatePresence>
@@ -575,7 +593,6 @@ export default function HomeGlassAssistant({
               data-testid="home-assistant-panel"
               className="home-glass-surface w-[372px] h-[510px] rounded-[24px] flex flex-col overflow-hidden"
             >
-              {/* Header */}
               <div
                 className="flex items-center justify-between px-4 py-3.5 border-b shrink-0"
                 style={{ borderColor: 'var(--home-divider)' }}
@@ -634,7 +651,6 @@ export default function HomeGlassAssistant({
 
               {renderMessagesList(scrollRef)}
 
-              {/* Quick prompt pills */}
               {showQuickPrompts && (
                 <div className="px-3.5 pb-2 flex flex-wrap gap-1.5 shrink-0">
                   {QUICK_PROMPTS.map((q) => (
@@ -656,7 +672,6 @@ export default function HomeGlassAssistant({
                 </div>
               )}
 
-              {/* Input */}
               <div
                 className="p-3 border-t flex items-end gap-2 shrink-0"
                 style={{ borderColor: 'var(--home-divider)' }}
@@ -719,11 +734,42 @@ export default function HomeGlassAssistant({
         </AnimatePresence>
       </div>
 
-      {/* Mobile (<1024px): Half-Screen Frosted Glass Sheet triggered exclusively from Mobile Dock */}
+      {/* Mobile (<1024px) Subpages Only: Bottom-Right Frosted-Glass Floating Trigger
+       * Strictly occupies bottom 1.5rem + 3rem (48px) so page FABs at bottom: calc(6rem + safe-area) remain clear */}
+      {!isHome && !open && (
+        <button
+          type="button"
+          onClick={() => onOpenChange(true)}
+          aria-label="打开在线客服"
+          data-testid="site-assistant-mobile-trigger"
+          className="lg:hidden fixed right-5 z-40 home-glass-surface h-12 px-3.5 rounded-full flex items-center gap-2 transition-transform active:scale-95 cursor-pointer"
+          style={{
+            bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))',
+          }}
+        >
+          <span
+            className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--home-tag-bg)',
+              color: 'var(--home-accent-ink)',
+            }}
+          >
+            <MessageCircle className="w-4 h-4" strokeWidth={1.9} />
+          </span>
+          <span
+            className="text-xs font-semibold pr-0.5"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            AI 助手
+          </span>
+        </button>
+      )}
+
+      {/* Mobile (<1024px): Half-Screen Frosted Glass Sheet (Homepage Dock or Subpage Trigger) */}
       <AnimatePresence>
         {open && (
           <div
-            className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end"
+            className="lg:hidden fixed inset-0 z-[95] flex flex-col justify-end"
             data-testid="home-assistant-sheet-wrapper"
           >
             <motion.div
@@ -753,7 +799,6 @@ export default function HomeGlassAssistant({
                 paddingBottom: 'env(safe-area-inset-bottom)',
               }}
             >
-              {/* Drag indicator bar */}
               <div className="flex justify-center pt-2.5 pb-1 shrink-0">
                 <span
                   className="w-10 h-1 rounded-full opacity-45"
@@ -761,7 +806,6 @@ export default function HomeGlassAssistant({
                 />
               </div>
 
-              {/* Header */}
               <div
                 className="flex items-center justify-between px-4 py-2.5 border-b shrink-0"
                 style={{ borderColor: 'var(--home-divider)' }}
@@ -819,7 +863,6 @@ export default function HomeGlassAssistant({
 
               {renderMessagesList(mobileScrollRef)}
 
-              {/* Quick prompt pills */}
               {showQuickPrompts && (
                 <div className="px-3.5 pb-2 flex gap-1.5 overflow-x-auto home-no-scrollbar shrink-0">
                   {QUICK_PROMPTS.map((q) => (
@@ -841,7 +884,6 @@ export default function HomeGlassAssistant({
                 </div>
               )}
 
-              {/* Input (>=16px font-size to prevent iOS Safari auto-zoom) */}
               <div
                 className="p-3 border-t flex items-end gap-2 shrink-0"
                 style={{ borderColor: 'var(--home-divider)' }}

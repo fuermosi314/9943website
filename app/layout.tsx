@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import ChatWidget from '@/components/ChatWidget';
+import SiteThemeProvider from '@/components/SiteThemeProvider';
+import SiteCursorAndRipple from '@/components/SiteCursorAndRipple';
+import SiteGlassAssistant from '@/components/SiteGlassAssistant';
+import CardTransitionOverlay from '@/components/CardTransitionOverlay';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -13,11 +16,14 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0a0a1a',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#EDF6FC' },
+    { media: '(prefers-color-scheme: dark)', color: '#0F1B29' },
+  ],
 };
 
-// 极简 pre-hydration 主题防闪烁脚本：仅当 pathname === '/' 时读取 9943-home-prefs 并提前写入 html data-*，零副作用、绝不污染 35 个深色子工具页
-const HOME_PRE_HYDRATION_SCRIPT = `(function(){try{if(location.pathname!=='/')return;var r=document.documentElement;r.dataset.homeActive='true';var skin='sky-blue',theme='light';var raw=localStorage.getItem('9943-home-prefs');if(raw){var p=JSON.parse(raw);if(p&&p.skin==='forest-sage')skin='forest-sage';if(p&&p.theme==='dark')theme='dark';}r.dataset.homeSkin=skin;r.dataset.homeTheme=theme;}catch(e){}})();`;
+// 全站 pre-hydration 双主题防闪烁脚本：覆盖所有路由，首帧即读取 localStorage['9943-home-prefs'] 写入 html data-home-skin / data-home-theme
+const SITE_PRE_HYDRATION_SCRIPT = `(function(){try{var r=document.documentElement;var skin='sky-blue',theme='light';var raw=localStorage.getItem('9943-home-prefs');if(raw){var p=JSON.parse(raw);if(p&&p.skin==='forest-sage')skin='forest-sage';if(p&&p.theme==='dark')theme='dark';}r.dataset.homeSkin=skin;r.dataset.homeTheme=theme;}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -27,12 +33,18 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" className="scroll-smooth" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: HOME_PRE_HYDRATION_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SITE_PRE_HYDRATION_SCRIPT }} />
       </head>
       <body className="antialiased">
-        {children}
-        {/* 子工具页与反馈页在线客服（正式首页 / 由 HomeGlassAssistant 承接，ChatWidget 自动让位） */}
-        <ChatWidget />
+        <SiteThemeProvider>
+          {children}
+          {/* 全站统一卡片 FLIP 展开与返回轻淡出转场层 */}
+          <CardTransitionOverlay />
+          {/* 全站统一硬件光标与清泉点击水波纹 */}
+          <SiteCursorAndRipple />
+          {/* 全站统一双形态玻璃 AI 客服（首页移动端由 Dock 唤起，其余路由右下角悬浮球唤起） */}
+          <SiteGlassAssistant />
+        </SiteThemeProvider>
       </body>
     </html>
   );

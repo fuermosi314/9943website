@@ -1,9 +1,10 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef, useEffect } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { RefreshCw, Upload } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 
 type Format = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/bmp';
@@ -45,8 +46,6 @@ export default function ImageConvert() {
   const [availableFormats, setAvailableFormats] = useState(FORMAT_OPTIONS);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // BMP 这类格式浏览器普遍不具备编码能力，实测后把不可用的选项摘掉。
-  // 否则用户选了 BMP，拿到的是内容是 PNG、后缀却写着 .bmp 的文件
   useEffect(() => {
     setAvailableFormats(FORMAT_OPTIONS.filter((o) => supportsFormat(o.value)));
   }, []);
@@ -72,7 +71,8 @@ export default function ImageConvert() {
     onReject: setError,
   });
 
-  const showQualitySlider = targetFormat === 'image/jpeg' || targetFormat === 'image/webp';
+  const showQualitySlider =
+    targetFormat === 'image/jpeg' || targetFormat === 'image/webp';
 
   const handleConvert = () => {
     if (!preview) return;
@@ -129,125 +129,209 @@ export default function ImageConvert() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="image" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">图片格式转换</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
+    <ToolShell
+      title="图片格式转换"
+      toolId="image-convert"
+      category="image"
+      maxWidth="4xl"
+      icon={
+        <RefreshCw
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {/* Upload Area */}
+        <div
+          className="glass-card p-6 sm:p-8 cursor-pointer transition-all duration-200"
+          style={
+            isDragging
+              ? {
+                  borderColor: 'var(--home-accent)',
+                  backgroundColor: 'var(--home-tag-bg)',
+                }
+              : undefined
+          }
+          onClick={() => fileInputRef.current?.click()}
+          {...dropProps}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          {/* Upload Area */}
-          <div
-            className={`glass-card p-8 cursor-pointer transition-all duration-300 ${
-              isDragging ? 'border-[#fb6400] bg-[#fb6400]/10' : 'hover:border-white/20'
-            }`}
-            onClick={() => fileInputRef.current?.click()}
-            {...dropProps}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {preview ? (
-              <div className="p-4">
-                <img
-                  src={preview}
-                  alt="预览"
-                  className="max-h-64 mx-auto rounded-xl shadow-2xl"
-                />
-                {file && (
-                  <p className="text-center text-sm text-white/40 mt-3">
-                    {file.name} ({formatSize(file.size)})
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="py-12 text-center">
-                <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                  <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <p className="text-white/70 font-medium mb-1">点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴</p>
-                <p className="text-sm text-white/40">支持 JPG、PNG、WebP、BMP 等常见图片格式</p>
-              </div>
-            )}
-          </div>
-
-          {error && <p className="text-center text-sm text-red-400 mt-3">{error}</p>}
-
-          {/* Format Selection */}
-          {file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <h3 className="text-sm font-medium text-white/70 mb-4">目标格式</h3>
-              <div className={`grid gap-3 ${availableFormats.length >= 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                {availableFormats.map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setTargetFormat(opt.value)}
-                    className={`py-3 rounded-xl text-sm font-medium transition-all ${
-                      targetFormat === opt.value
-                        ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/30'
-                        : 'bg-white/5 text-white/60 border border-white/10 hover:bg-white/10'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Quality Slider (JPG/WebP only) */}
-              {showQualitySlider && (
-                <div className="mt-6">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-white/70">输出质量</span>
-                    <span className="text-sm font-medium text-[#fb6400]">{quality}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="10"
-                    max="100"
-                    value={quality}
-                    onChange={(e) => setQuality(Number(e.target.value))}
-                    className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#fb6400]"
-                  />
-                  <div className="flex justify-between mt-1">
-                    <span className="text-xs text-white/40">10%</span>
-                    <span className="text-xs text-white/40">100%</span>
-                  </div>
-                </div>
+          {preview ? (
+            <div className="p-2 sm:p-4">
+              <img
+                src={preview}
+                alt="预览"
+                className="max-h-64 mx-auto rounded-xl shadow-lg"
+              />
+              {file && (
+                <p
+                  className="text-center text-sm mt-3"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  {file.name} ({formatSize(file.size)})
+                </p>
               )}
-
-              <div className="flex space-x-3 mt-6">
-                <button
-                  onClick={handleConvert}
-                  disabled={isConverting}
-                  className="flex-1 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium disabled:opacity-60"
-                >
-                  {isConverting ? '转换中...' : '转换并下载'}
-                </button>
-                <button
-                  onClick={handleReset}
-                  className="px-6 py-3 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/70"
-                >
-                  重置
-                </button>
+            </div>
+          ) : (
+            <div className="py-10 sm:py-12 text-center">
+              <div
+                className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+                style={{
+                  background: 'var(--home-icon-bg)',
+                  border: '1px solid var(--home-icon-border)',
+                  color: 'var(--home-accent-ink)',
+                }}
+              >
+                <Upload className="w-7 h-7" strokeWidth={1.8} />
               </div>
+              <p
+                className="font-semibold mb-1.5"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴
+              </p>
+              <p
+                className="text-sm"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                支持 JPG、PNG、WebP、BMP 等常见图片格式
+              </p>
             </div>
           )}
         </div>
-      </main>
-    </div>
+
+        {error && (
+          <div className="mt-4">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
+          </div>
+        )}
+
+        {/* Format Selection */}
+        {file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <h3
+              className="text-sm font-semibold mb-4"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              目标格式
+            </h3>
+            <div
+              className={`grid gap-3 ${
+                availableFormats.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
+              }`}
+            >
+              {availableFormats.map((opt) => {
+                const active = targetFormat === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTargetFormat(opt.value)}
+                    className="py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--home-btn-primary-bg)',
+                            color: 'var(--home-btn-primary-fg)',
+                            border: '1px solid transparent',
+                          }
+                        : {
+                            backgroundColor: 'var(--home-input-bg)',
+                            color: 'var(--home-text-primary)',
+                            border: '1px solid var(--home-border-subtle)',
+                          }
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Quality Slider (JPG/WebP only) */}
+            {showQualitySlider && (
+              <div className="mt-6">
+                <div className="flex items-center justify-between mb-2">
+                  <span
+                    className="text-sm font-medium"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    输出质量
+                  </span>
+                  <span
+                    className="text-sm font-bold font-mono tabular-nums"
+                    style={{ color: 'var(--home-accent-ink)' }}
+                  >
+                    {quality}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="10"
+                  max="100"
+                  value={quality}
+                  onChange={(e) => setQuality(Number(e.target.value))}
+                  className="w-full h-2 rounded-full cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-chip-muted-bg)',
+                    accentColor: 'var(--home-accent)',
+                  }}
+                />
+                <div className="flex justify-between mt-1">
+                  <span
+                    className="text-xs"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    10%
+                  </span>
+                  <span
+                    className="text-xs"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    100%
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3 mt-6">
+              <button
+                type="button"
+                onClick={handleConvert}
+                disabled={isConverting}
+                className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
+              >
+                {isConverting ? '转换中...' : '转换并下载'}
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
+                重置
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </ToolShell>
   );
 }

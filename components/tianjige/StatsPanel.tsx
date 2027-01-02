@@ -33,36 +33,50 @@ export default function StatsPanel({ show, scenes, onClose }: StatsPanelProps) {
     .sort((a, b) => b.count - a.count);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-[#1a1a2e] rounded-t-2xl sm:rounded-2xl border border-white/10 w-full max-w-md max-h-[70vh] overflow-y-auto p-6">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
+      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      onClick={onClose}
+    >
+      <div
+        className="rounded-t-2xl sm:rounded-2xl border w-full max-w-md max-h-[75vh] overflow-y-auto p-6 shadow-2xl"
+        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        onClick={e => e.stopPropagation()}
+      >
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-white font-bold">📊 资产统计</h3>
-          <button onClick={onClose}
-            className="text-white/50 hover:text-white text-xl">&times;</button>
+          <h3 className="text-[var(--home-text-primary)] font-bold">📊 资产统计</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--home-chip-muted-bg)] text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] text-xl cursor-pointer"
+            aria-label="关闭统计面板"
+          >
+            &times;
+          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-6">
           <div className="glass-card p-4 rounded-xl text-center">
-            <div className="text-2xl font-bold text-[#fb6400]">{totalItems}</div>
-            <div className="text-white/50 text-xs">总物品数</div>
+            <div className="text-2xl font-bold text-[var(--home-accent-ink)]">{totalItems}</div>
+            <div className="text-[var(--home-text-secondary)] text-xs mt-1">总物品数</div>
           </div>
           <div className="glass-card p-4 rounded-xl text-center">
-            <div className="text-2xl font-bold text-[#fb6400]">¥{totalValue.toLocaleString()}</div>
-            <div className="text-white/50 text-xs">总价值</div>
+            <div className="text-2xl font-bold text-[var(--home-accent-ink)]">¥{totalValue.toLocaleString()}</div>
+            <div className="text-[var(--home-text-secondary)] text-xs mt-1">总价值</div>
           </div>
         </div>
 
         {byScene.length > 0 && (
           <div className="mb-4">
-            <h4 className="text-white/50 text-xs mb-2 uppercase tracking-wider">按场景</h4>
+            <h4 className="text-[var(--home-text-secondary)] text-xs mb-2 uppercase tracking-wider font-medium">按场景</h4>
             {(() => { const max = Math.max(...byScene.map(s => s.count)); return byScene.map(s => (
-              <div key={s.name} className="py-2 border-b border-white/5">
+              <div key={s.name} className="py-2 border-b" style={{ borderColor: 'var(--home-divider)' }}>
                 <div className="flex justify-between mb-1">
-                  <span className="text-white text-sm">{s.name}</span>
-                  <span className="text-white/50 text-sm">{s.count}件 ¥{s.value.toLocaleString()}</span>
+                  <span className="text-[var(--home-text-primary)] text-sm font-medium">{s.name}</span>
+                  <span className="text-[var(--home-text-secondary)] text-sm">{s.count}件 ¥{s.value.toLocaleString()}</span>
                 </div>
-                <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                  <div className="h-full bg-[#fb6400] rounded-full transition-all" style={{ width: `${(s.count / max) * 100}%` }} />
+                <div className="h-1.5 bg-[var(--home-chip-muted-bg)] rounded-full overflow-hidden">
+                  <div className="h-full bg-[var(--home-accent)] rounded-full transition-all" style={{ width: `${(s.count / max) * 100}%` }} />
                 </div>
               </div>
             )); })()}
@@ -71,15 +85,15 @@ export default function StatsPanel({ show, scenes, onClose }: StatsPanelProps) {
 
         {byCategory.length > 0 && (
           <div>
-            <h4 className="text-white/50 text-xs mb-2 uppercase tracking-wider">按分类</h4>
+            <h4 className="text-[var(--home-text-secondary)] text-xs mb-2 uppercase tracking-wider font-medium">按分类</h4>
             {(() => { const max = Math.max(...byCategory.map(c => c.count)); return byCategory.map(c => (
-              <div key={c.name} className="py-2 border-b border-white/5">
+              <div key={c.name} className="py-2 border-b" style={{ borderColor: 'var(--home-divider)' }}>
                 <div className="flex justify-between mb-1">
-                  <span className="text-white text-sm">{c.name}</span>
-                  <span className="text-white/50 text-sm">{c.count}件 ¥{c.value.toLocaleString()}</span>
+                  <span className="text-[var(--home-text-primary)] text-sm font-medium">{c.name}</span>
+                  <span className="text-[var(--home-text-secondary)] text-sm">{c.count}件 ¥{c.value.toLocaleString()}</span>
                 </div>
-                <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
-                  <div className="h-full bg-[#fb6400] rounded-full transition-all" style={{ width: `${(c.count / max) * 100}%` }} />
+                <div className="h-1.5 bg-[var(--home-chip-muted-bg)] rounded-full overflow-hidden">
+                  <div className="h-full bg-[var(--home-accent)] rounded-full transition-all" style={{ width: `${(c.count / max) * 100}%` }} />
                 </div>
               </div>
             )); })()}
@@ -87,7 +101,7 @@ export default function StatsPanel({ show, scenes, onClose }: StatsPanelProps) {
         )}
 
         {allItems.length === 0 && (
-          <p className="text-white/30 text-sm text-center py-8">还没有添加任何物品</p>
+          <p className="text-[var(--home-text-secondary)] text-sm text-center py-8">还没有添加任何物品</p>
         )}
       </div>
     </div>

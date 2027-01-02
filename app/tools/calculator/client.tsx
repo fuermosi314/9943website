@@ -2,8 +2,8 @@
 import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useCallback, useMemo } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { Calculator, HelpCircle, X } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
 
 type CalcMode = 'standard' | 'scientific' | 'programmer' | 'date';
 type Base = 2 | 8 | 10 | 16;
@@ -351,30 +351,73 @@ export default function CalculatorPage() {
   }, [dateFrom, dateTo]);
 
   // ---- Button components ----
-  const CalcButton = ({ label, onClick, className = '', span = 1, disabled = false }: {
+  type ButtonTone = 'default' | 'op' | 'func' | 'hex' | 'primary';
+
+  const getButtonStyle = (tone: ButtonTone): React.CSSProperties => {
+    switch (tone) {
+      case 'primary':
+        return {
+          backgroundColor: 'var(--home-btn-primary-bg)',
+          color: 'var(--home-btn-primary-fg)',
+          border: '1px solid transparent',
+        };
+      case 'op':
+        return {
+          backgroundColor: 'var(--home-tag-bg)',
+          color: 'var(--home-accent-ink)',
+          border: '1px solid var(--home-tag-border)',
+        };
+      case 'func':
+        return {
+          backgroundColor: 'var(--home-chip-muted-bg)',
+          color: 'var(--home-text-primary)',
+          border: '1px solid var(--home-border-subtle)',
+        };
+      case 'hex':
+        return {
+          backgroundColor: 'var(--home-tag-bg)',
+          color: 'var(--home-tag-ink)',
+          border: '1px solid var(--home-tag-border)',
+        };
+      default:
+        return {
+          backgroundColor: 'var(--home-input-bg)',
+          color: 'var(--home-text-primary)',
+          border: '1px solid var(--home-border-subtle)',
+        };
+    }
+  };
+
+  const CalcButton = ({
+    label,
+    onClick,
+    tone = 'default',
+    className = '',
+    span = 1,
+    disabled = false,
+  }: {
     label: string;
     onClick: () => void;
+    tone?: ButtonTone;
     className?: string;
     span?: number;
     disabled?: boolean;
   }) => (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
+      style={getButtonStyle(tone)}
       className={`
-        h-12 sm:h-14 rounded-xl text-sm sm:text-base font-medium transition-colors
-        ${span === 2 ? 'col-span-2' : ''}
-        ${disabled ? 'opacity-20 cursor-not-allowed' : ''}
-        ${className || 'bg-white/5 hover:bg-white/10 text-white'}
+        h-12 sm:h-14 rounded-xl text-sm sm:text-base font-semibold transition-all active:scale-95 cursor-pointer
+        ${span === 2 ? 'col-span-2' : span === 4 ? 'col-span-4 w-full' : ''}
+        ${disabled ? 'opacity-30 cursor-not-allowed' : ''}
+        ${className}
       `}
     >
       {label}
     </button>
   );
-
-  const opClass = 'bg-[#fb6400]/20 hover:bg-[#fb6400]/30 text-[#fb6400]';
-  const funcClass = 'bg-white/10 hover:bg-white/15 text-white/80';
-  const hexClass = 'bg-purple-500/15 hover:bg-purple-500/25 text-purple-300';
 
   // Help data for each mode
   type HelpItem = { label: string; desc: string };
@@ -439,10 +482,17 @@ export default function CalculatorPage() {
   // Help button & modal
   const HelpButton = () => (
     <button
+      type="button"
       onClick={() => setShowHelp(true)}
-      className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/50 hover:text-white flex items-center justify-center text-sm transition-colors"
+      aria-label="功能说明"
+      title="功能说明"
+      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+      style={{
+        backgroundColor: 'var(--home-chip-muted-bg)',
+        color: 'var(--home-text-secondary)',
+      }}
     >
-      ?
+      <HelpCircle className="w-4 h-4" />
     </button>
   );
 
@@ -451,29 +501,57 @@ export default function CalculatorPage() {
     const data = helpData[mode];
     return (
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 z-[100] flex items-center justify-center backdrop-blur-sm p-4"
+        style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
         onClick={() => setShowHelp(false)}
       >
         <div
-          className="bg-[#1a1a2e]/95 backdrop-blur-xl border border-white/10 rounded-2xl w-[90vw] max-w-md max-h-[80vh] overflow-hidden"
+          className="backdrop-blur-2xl rounded-2xl w-full max-w-md max-h-[80vh] overflow-hidden"
+          style={{
+            background: 'var(--home-modal-bg)',
+            border: '1px solid var(--home-glass-border)',
+            boxShadow: 'var(--home-card-shadow-hover)',
+            color: 'var(--home-text-primary)',
+          }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-            <h3 className="text-white font-semibold">{data.title} · 功能说明</h3>
+          <div
+            className="flex items-center justify-between px-5 py-4 border-b"
+            style={{ borderColor: 'var(--home-divider)' }}
+          >
+            <h3 className="font-bold text-base">{data.title} · 功能说明</h3>
             <button
+              type="button"
               onClick={() => setShowHelp(false)}
-              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/60 hover:text-white flex items-center justify-center text-sm transition-colors"
+              aria-label="关闭功能说明"
+              className="w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-chip-muted-bg)',
+                color: 'var(--home-text-secondary)',
+              }}
             >
-              ×
+              <X className="w-4 h-4" />
             </button>
           </div>
           <div className="p-5 overflow-y-auto max-h-[calc(80vh-64px)] space-y-2.5">
             {data.items.map((item, i) => (
               <div key={i} className="flex items-start gap-3">
-                <code className="shrink-0 px-2 py-0.5 rounded bg-[#fb6400]/15 text-[#fb6400] text-xs font-mono min-w-[60px] text-center">
+                <code
+                  className="shrink-0 px-2 py-0.5 rounded-md text-xs font-mono font-semibold min-w-[60px] text-center"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    border: '1px solid var(--home-tag-border)',
+                    color: 'var(--home-tag-ink)',
+                  }}
+                >
                   {item.label}
                 </code>
-                <span className="text-white/60 text-sm leading-relaxed">{item.desc}</span>
+                <span
+                  className="text-sm leading-relaxed"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  {item.desc}
+                </span>
               </div>
             ))}
           </div>
@@ -483,332 +561,539 @@ export default function CalculatorPage() {
   };
 
   return (
-    <div className="min-h-screen relative z-10 calculator-page">
-      {/* 禁用 glass-card hover 效果，防止手机触摸闪烁 */}
-      <style>{`.calculator-page .glass-card:hover { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); box-shadow: none; }`}</style>
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="life" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">专业计算器</h1>
+    <ToolShell
+      title="专业计算器"
+      toolId="calculator"
+      category="life"
+      maxWidth="2xl"
+      icon={
+        <Calculator
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {/* Mode tabs */}
+        <div className="glass-card p-2 mb-6">
+          <div className="grid grid-cols-4 gap-1.5">
+            {(['standard', 'scientific', 'programmer', 'date'] as CalcMode[]).map(
+              (m) => {
+                const active = mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMode(m)}
+                    className="py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--home-btn-primary-bg)',
+                            color: 'var(--home-btn-primary-fg)',
+                          }
+                        : {
+                            backgroundColor: 'transparent',
+                            color: 'var(--home-text-secondary)',
+                          }
+                    }
+                  >
+                    {m === 'standard'
+                      ? '标准'
+                      : m === 'scientific'
+                        ? '科学'
+                        : m === 'programmer'
+                          ? '程序员'
+                          : '日期'}
+                  </button>
+                );
+              }
+            )}
           </div>
-          <FullscreenButton className="ml-auto" />
         </div>
-      </header>
 
-      <main className="max-w-2xl mx-auto px-6 pt-24 pb-16">
-        <div className=" ">
-          {/* Mode tabs */}
-          <div className="glass-card p-2 mb-6">
-            <div className="grid grid-cols-4 gap-1">
-              {(['standard', 'scientific', 'programmer', 'date'] as CalcMode[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={`
-                    py-2.5 rounded-xl text-sm font-medium transition-colors
-                    ${mode === m
-                      ? 'bg-[#fb6400] text-white shadow-lg shadow-orange-500/30'
-                      : 'text-white/60 hover:text-white hover:bg-white/5'}
-                  `}
-                >
-                  {m === 'standard' ? '标准' : m === 'scientific' ? '科学' : m === 'programmer' ? '程序员' : '日期'}
-                </button>
-              ))}
+        {/* ========== Standard Mode ========== */}
+        {mode === 'standard' && (
+          <div className="glass-card p-4 sm:p-5">
+            <div className="flex items-center justify-end mb-2">
+              <HelpButton />
+            </div>
+            <div
+              className="mb-4 text-right rounded-2xl px-4 py-3"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+              }}
+            >
+              <div
+                className="text-sm font-mono h-6 truncate"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                {expression}
+              </div>
+              <div
+                className="text-3xl sm:text-4xl font-semibold font-mono tabular-nums truncate"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                {display}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              <CalcButton label="C" onClick={clearAll} tone="func" />
+              <CalcButton label="±" onClick={toggleSign} tone="func" />
+              <CalcButton label="%" onClick={inputPercent} tone="func" />
+              <CalcButton label="÷" onClick={() => handleOperator('÷')} tone="op" />
+
+              <CalcButton label="7" onClick={() => inputDigit('7')} />
+              <CalcButton label="8" onClick={() => inputDigit('8')} />
+              <CalcButton label="9" onClick={() => inputDigit('9')} />
+              <CalcButton label="×" onClick={() => handleOperator('×')} tone="op" />
+
+              <CalcButton label="4" onClick={() => inputDigit('4')} />
+              <CalcButton label="5" onClick={() => inputDigit('5')} />
+              <CalcButton label="6" onClick={() => inputDigit('6')} />
+              <CalcButton label="-" onClick={() => handleOperator('-')} tone="op" />
+
+              <CalcButton label="1" onClick={() => inputDigit('1')} />
+              <CalcButton label="2" onClick={() => inputDigit('2')} />
+              <CalcButton label="3" onClick={() => inputDigit('3')} />
+              <CalcButton label="+" onClick={() => handleOperator('+')} tone="op" />
+
+              <CalcButton label="0" onClick={() => inputDigit('0')} span={2} />
+              <CalcButton label="." onClick={inputDot} />
+              <CalcButton label="=" onClick={handleEquals} tone="primary" />
+            </div>
+
+            <div className="mt-2">
+              <CalcButton label="← 退格" onClick={backspace} span={4} tone="func" />
             </div>
           </div>
+        )}
 
-          {/* ========== Standard Mode ========== */}
-          {mode === 'standard' && (
-            <div className="glass-card p-5">
-              <div className="flex items-center justify-end mb-2">
-                <HelpButton />
+        {/* ========== Scientific Mode ========== */}
+        {mode === 'scientific' && (
+          <div className="glass-card p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <button
+                type="button"
+                onClick={() => setIsRadian(!isRadian)}
+                className="px-3 py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-tag-bg)',
+                  border: '1px solid var(--home-tag-border)',
+                  color: 'var(--home-tag-ink)',
+                }}
+              >
+                {isRadian ? 'RAD' : 'DEG'}
+              </button>
+              <div
+                className="text-sm font-mono truncate flex-1 text-right"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                {expression}
               </div>
-              <div className="mb-4 text-right">
-                <div className="text-sm text-white/40 h-6 truncate">{expression}</div>
-                <div className="text-4xl font-light text-white truncate">{display}</div>
-              </div>
+              <HelpButton />
+            </div>
 
-              <div className="grid grid-cols-4 gap-2">
-                <CalcButton label="C" onClick={clearAll} className={funcClass} />
-                <CalcButton label="±" onClick={toggleSign} className={funcClass} />
-                <CalcButton label="%" onClick={inputPercent} className={funcClass} />
-                <CalcButton label="÷" onClick={() => handleOperator('÷')} className={opClass} />
-
-                <CalcButton label="7" onClick={() => inputDigit('7')} />
-                <CalcButton label="8" onClick={() => inputDigit('8')} />
-                <CalcButton label="9" onClick={() => inputDigit('9')} />
-                <CalcButton label="×" onClick={() => handleOperator('×')} className={opClass} />
-
-                <CalcButton label="4" onClick={() => inputDigit('4')} />
-                <CalcButton label="5" onClick={() => inputDigit('5')} />
-                <CalcButton label="6" onClick={() => inputDigit('6')} />
-                <CalcButton label="-" onClick={() => handleOperator('-')} className={opClass} />
-
-                <CalcButton label="1" onClick={() => inputDigit('1')} />
-                <CalcButton label="2" onClick={() => inputDigit('2')} />
-                <CalcButton label="3" onClick={() => inputDigit('3')} />
-                <CalcButton label="+" onClick={() => handleOperator('+')} className={opClass} />
-
-                <CalcButton label="0" onClick={() => inputDigit('0')} span={2} />
-                <CalcButton label="." onClick={inputDot} />
-                <CalcButton label="=" onClick={handleEquals} className="bg-[#fb6400] hover:bg-[#fb6400]/80 text-white shadow-lg shadow-orange-500/30" />
-              </div>
-
-              <div className="mt-2">
-                <CalcButton label="← 退格" onClick={backspace} span={4} className={funcClass + ' w-full col-span-4'} />
+            <div
+              className="mb-4 text-right rounded-2xl px-4 py-3"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+              }}
+            >
+              <div
+                className="text-3xl sm:text-4xl font-semibold font-mono tabular-nums truncate"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                {display}
               </div>
             </div>
-          )}
 
-          {/* ========== Scientific Mode ========== */}
-          {mode === 'scientific' && (
-            <div className="glass-card p-5 ">
-              <div className="flex items-center justify-between mb-3">
-                <button
-                  onClick={() => setIsRadian(!isRadian)}
-                  className="px-3 py-1 rounded-lg text-xs bg-white/10 text-white/60 hover:text-white transition-colors"
-                >
-                  {isRadian ? 'RAD' : 'DEG'}
-                </button>
-                <div className="text-sm text-white/40 truncate ml-4 flex-1 text-right">{expression}</div>
-                <HelpButton />
-              </div>
-
-              <div className="mb-4 text-right">
-                <div className="text-4xl font-light text-white truncate">{display}</div>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
-                <CalcButton label="sin" onClick={() => applySciFunc('sin')} className={funcClass} />
-                <CalcButton label="cos" onClick={() => applySciFunc('cos')} className={funcClass} />
-                <CalcButton label="tan" onClick={() => applySciFunc('tan')} className={funcClass} />
-                <CalcButton label="π" onClick={() => applySciFunc('π')} className={funcClass} />
-                <CalcButton label="e" onClick={() => applySciFunc('e')} className={funcClass} />
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
-                <CalcButton label="log" onClick={() => applySciFunc('log')} className={funcClass} />
-                <CalcButton label="ln" onClick={() => applySciFunc('ln')} className={funcClass} />
-                <CalcButton label="x²" onClick={() => applySciFunc('x²')} className={funcClass} />
-                <CalcButton label="x³" onClick={() => applySciFunc('x³')} className={funcClass} />
-                <CalcButton label="xⁿ" onClick={handlePowerN} className={funcClass} />
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
-                <CalcButton label="√" onClick={() => applySciFunc('√')} className={funcClass} />
-                <CalcButton label="∛" onClick={() => applySciFunc('∛')} className={funcClass} />
-                <CalcButton label="1/x" onClick={() => applySciFunc('1/x')} className={funcClass} />
-                <CalcButton label="n!" onClick={() => applySciFunc('n!')} className={funcClass} />
-                <CalcButton label="←" onClick={backspace} className={funcClass} />
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-                <CalcButton label="C" onClick={clearAll} className={funcClass} />
-                <CalcButton label="±" onClick={toggleSign} className={funcClass} />
-                <CalcButton label="%" onClick={inputPercent} className={funcClass} />
-                <CalcButton label="÷" onClick={() => handleOperator('÷')} className={opClass} />
-
-                <CalcButton label="7" onClick={() => inputDigit('7')} />
-                <CalcButton label="8" onClick={() => inputDigit('8')} />
-                <CalcButton label="9" onClick={() => inputDigit('9')} />
-                <CalcButton label="×" onClick={() => handleOperator('×')} className={opClass} />
-
-                <CalcButton label="4" onClick={() => inputDigit('4')} />
-                <CalcButton label="5" onClick={() => inputDigit('5')} />
-                <CalcButton label="6" onClick={() => inputDigit('6')} />
-                <CalcButton label="-" onClick={() => handleOperator('-')} className={opClass} />
-
-                <CalcButton label="1" onClick={() => inputDigit('1')} />
-                <CalcButton label="2" onClick={() => inputDigit('2')} />
-                <CalcButton label="3" onClick={() => inputDigit('3')} />
-                <CalcButton label="+" onClick={() => handleOperator('+')} className={opClass} />
-
-                <CalcButton label="0" onClick={() => inputDigit('0')} span={2} />
-                <CalcButton label="." onClick={inputDot} />
-                <CalcButton label="=" onClick={operator === 'xⁿ' ? handleEqualsWithPower : handleEquals} className="bg-[#fb6400] hover:bg-[#fb6400]/80 text-white shadow-lg shadow-orange-500/30" />
-              </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
+              <CalcButton label="sin" onClick={() => applySciFunc('sin')} tone="func" />
+              <CalcButton label="cos" onClick={() => applySciFunc('cos')} tone="func" />
+              <CalcButton label="tan" onClick={() => applySciFunc('tan')} tone="func" />
+              <CalcButton label="π" onClick={() => applySciFunc('π')} tone="func" />
+              <CalcButton label="e" onClick={() => applySciFunc('e')} tone="func" />
             </div>
-          )}
 
-          {/* ========== Programmer Mode ========== */}
-          {mode === 'programmer' && (
-            <div className="glass-card p-4 sm:p-5 ">
-              {/* Base selector */}
-              <div className="flex items-center justify-end mb-2">
-                <HelpButton />
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 mb-4">
-                {([2, 8, 10, 16] as Base[]).map((b) => (
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
+              <CalcButton label="log" onClick={() => applySciFunc('log')} tone="func" />
+              <CalcButton label="ln" onClick={() => applySciFunc('ln')} tone="func" />
+              <CalcButton label="x²" onClick={() => applySciFunc('x²')} tone="func" />
+              <CalcButton label="x³" onClick={() => applySciFunc('x³')} tone="func" />
+              <CalcButton label="xⁿ" onClick={handlePowerN} tone="func" />
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 mb-2">
+              <CalcButton label="√" onClick={() => applySciFunc('√')} tone="func" />
+              <CalcButton label="∛" onClick={() => applySciFunc('∛')} tone="func" />
+              <CalcButton label="1/x" onClick={() => applySciFunc('1/x')} tone="func" />
+              <CalcButton label="n!" onClick={() => applySciFunc('n!')} tone="func" />
+              <CalcButton label="←" onClick={backspace} tone="func" />
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              <CalcButton label="C" onClick={clearAll} tone="func" />
+              <CalcButton label="±" onClick={toggleSign} tone="func" />
+              <CalcButton label="%" onClick={inputPercent} tone="func" />
+              <CalcButton label="÷" onClick={() => handleOperator('÷')} tone="op" />
+
+              <CalcButton label="7" onClick={() => inputDigit('7')} />
+              <CalcButton label="8" onClick={() => inputDigit('8')} />
+              <CalcButton label="9" onClick={() => inputDigit('9')} />
+              <CalcButton label="×" onClick={() => handleOperator('×')} tone="op" />
+
+              <CalcButton label="4" onClick={() => inputDigit('4')} />
+              <CalcButton label="5" onClick={() => inputDigit('5')} />
+              <CalcButton label="6" onClick={() => inputDigit('6')} />
+              <CalcButton label="-" onClick={() => handleOperator('-')} tone="op" />
+
+              <CalcButton label="1" onClick={() => inputDigit('1')} />
+              <CalcButton label="2" onClick={() => inputDigit('2')} />
+              <CalcButton label="3" onClick={() => inputDigit('3')} />
+              <CalcButton label="+" onClick={() => handleOperator('+')} tone="op" />
+
+              <CalcButton label="0" onClick={() => inputDigit('0')} span={2} />
+              <CalcButton label="." onClick={inputDot} />
+              <CalcButton
+                label="="
+                onClick={operator === 'xⁿ' ? handleEqualsWithPower : handleEquals}
+                tone="primary"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ========== Programmer Mode ========== */}
+        {mode === 'programmer' && (
+          <div className="glass-card p-4 sm:p-5">
+            <div className="flex items-center justify-end mb-2">
+              <HelpButton />
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 mb-4">
+              {([2, 8, 10, 16] as Base[]).map((b) => {
+                const active = progBase === b;
+                return (
                   <button
                     key={b}
+                    type="button"
                     onClick={() => switchBase(b)}
-                    className={`
-                      py-2 rounded-lg text-xs font-medium transition-colors
-                      ${progBase === b
-                        ? 'bg-[#fb6400] text-white shadow-lg shadow-orange-500/30'
-                        : 'bg-white/5 text-white/60 hover:bg-white/10'}
-                    `}
+                    className="py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--home-btn-primary-bg)',
+                            color: 'var(--home-btn-primary-fg)',
+                          }
+                        : {
+                            backgroundColor: 'var(--home-input-bg)',
+                            border: '1px solid var(--home-border-subtle)',
+                            color: 'var(--home-text-primary)',
+                          }
+                    }
                   >
-                    {b === 2 ? '二进制' : b === 8 ? '八进制' : b === 10 ? '十进制' : '十六进制'}
+                    {b === 2
+                      ? '二进制'
+                      : b === 8
+                        ? '八进制'
+                        : b === 10
+                          ? '十进制'
+                          : '十六进制'}
                   </button>
-                ))}
+                );
+              })}
+            </div>
+
+            <div
+              className="mb-3 text-right rounded-2xl px-4 py-3"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+              }}
+            >
+              <div
+                className="text-xs font-mono h-4 truncate"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                {progOperator && progPrevValue !== null
+                  ? `${formatProgValue(progPrevValue, progBase)} ${progOperator}`
+                  : ''}
               </div>
-
-              {/* Display */}
-              <div className="mb-3 text-right">
-                <div className="text-xs text-white/40 h-4 truncate">
-                  {progOperator && progPrevValue !== null ? `${formatProgValue(progPrevValue, progBase)} ${progOperator}` : ''}
-                </div>
-                <div className="text-2xl sm:text-3xl font-light text-white truncate font-mono">{progDisplay}</div>
-              </div>
-
-              {/* All base representations */}
-              <div className="grid grid-cols-2 gap-1.5 mb-4 text-xs">
-                <div className="bg-white/5 rounded-lg px-2 py-1.5 overflow-hidden">
-                  <span className="text-white/40">二进制 </span>
-                  <span className="text-white/80 font-mono truncate block text-[10px]">{progValueDisplay.bin}</span>
-                </div>
-                <div className="bg-white/5 rounded-lg px-2 py-1.5 overflow-hidden">
-                  <span className="text-white/40">八进制 </span>
-                  <span className="text-white/80 font-mono truncate block">{progValueDisplay.oct}</span>
-                </div>
-                <div className="bg-white/5 rounded-lg px-2 py-1.5 overflow-hidden">
-                  <span className="text-white/40">十进制 </span>
-                  <span className="text-white/80 font-mono truncate block">{progValueDisplay.dec}</span>
-                </div>
-                <div className="bg-white/5 rounded-lg px-2 py-1.5 overflow-hidden">
-                  <span className="text-white/40">十六进制 </span>
-                  <span className="text-white/80 font-mono truncate block">{progValueDisplay.hex}</span>
-                </div>
-              </div>
-
-              {/* Bitwise operations */}
-              <div className="grid grid-cols-4 gap-1.5 mb-1.5">
-                <CalcButton label="AND" onClick={() => handleProgOperator('AND')} className={funcClass} />
-                <CalcButton label="OR" onClick={() => handleProgOperator('OR')} className={funcClass} />
-                <CalcButton label="XOR" onClick={() => handleProgOperator('XOR')} className={funcClass} />
-                <CalcButton label="NOT" onClick={handleProgNOT} className={funcClass} />
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 mb-3">
-                <CalcButton label="<<" onClick={() => handleProgOperator('<<')} className={funcClass} />
-                <CalcButton label=">>" onClick={() => handleProgOperator('>>')} className={funcClass} />
-                <CalcButton label="C" onClick={progClear} className={funcClass} />
-                <CalcButton label="←" onClick={progBackspace} className={funcClass} />
-              </div>
-
-              {/* Hex digits row (only when base >= 16) */}
-              {progBase === 16 && (
-                <div className="grid grid-cols-6 gap-1.5 mb-1.5">
-                  {['A', 'B', 'C', 'D', 'E', 'F'].map((d) => (
-                    <CalcButton key={d} label={d} onClick={() => progInputDigit(d)} className={hexClass} />
-                  ))}
-                </div>
-              )}
-
-              {/* Number pad */}
-              <div className="grid grid-cols-4 gap-1.5">
-                <CalcButton label="7" onClick={() => progInputDigit('7')} disabled={!isDigitEnabled(7)} />
-                <CalcButton label="8" onClick={() => progInputDigit('8')} disabled={!isDigitEnabled(8)} />
-                <CalcButton label="9" onClick={() => progInputDigit('9')} disabled={!isDigitEnabled(9)} />
-                <CalcButton label="÷" onClick={() => handleProgOperator('÷')} className={opClass} />
-
-                <CalcButton label="4" onClick={() => progInputDigit('4')} disabled={!isDigitEnabled(4)} />
-                <CalcButton label="5" onClick={() => progInputDigit('5')} disabled={!isDigitEnabled(5)} />
-                <CalcButton label="6" onClick={() => progInputDigit('6')} disabled={!isDigitEnabled(6)} />
-                <CalcButton label="×" onClick={() => handleProgOperator('×')} className={opClass} />
-
-                <CalcButton label="1" onClick={() => progInputDigit('1')} disabled={!isDigitEnabled(1)} />
-                <CalcButton label="2" onClick={() => progInputDigit('2')} disabled={!isDigitEnabled(2)} />
-                <CalcButton label="3" onClick={() => progInputDigit('3')} disabled={!isDigitEnabled(3)} />
-                <CalcButton label="-" onClick={() => handleProgOperator('-')} className={opClass} />
-
-                <CalcButton label="0" onClick={() => progInputDigit('0')} span={2} />
-                <CalcButton label="+" onClick={() => handleProgOperator('+')} className={opClass} />
-                <CalcButton label="=" onClick={handleProgEquals} className="bg-[#fb6400] hover:bg-[#fb6400]/80 text-white shadow-lg shadow-orange-500/30" />
+              <div
+                className="text-2xl sm:text-3xl font-semibold font-mono truncate"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                {progDisplay}
               </div>
             </div>
-          )}
 
-          {/* ========== Date Mode ========== */}
-          {mode === 'date' && (
-            <div className="glass-card p-6 ">
-              <div className="flex items-center justify-between mb-5">
-                <h2 className="text-base font-semibold text-white">日期计算</h2>
-                <HelpButton />
+            {/* All base representations */}
+            <div className="grid grid-cols-2 gap-1.5 mb-4 text-xs">
+              {[
+                { label: '二进制', val: progValueDisplay.bin, small: true },
+                { label: '八进制', val: progValueDisplay.oct, small: false },
+                { label: '十进制', val: progValueDisplay.dec, small: false },
+                { label: '十六进制', val: progValueDisplay.hex, small: false },
+              ].map((row) => (
+                <div
+                  key={row.label}
+                  className="rounded-xl px-2.5 py-2 overflow-hidden"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
+                  <span style={{ color: 'var(--home-text-secondary)' }}>
+                    {row.label}
+                  </span>
+                  <span
+                    className={`font-mono font-semibold truncate block mt-0.5 ${
+                      row.small ? 'text-[11px]' : ''
+                    }`}
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    {row.val}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Bitwise operations */}
+            <div className="grid grid-cols-4 gap-1.5 mb-1.5">
+              <CalcButton label="AND" onClick={() => handleProgOperator('AND')} tone="func" />
+              <CalcButton label="OR" onClick={() => handleProgOperator('OR')} tone="func" />
+              <CalcButton label="XOR" onClick={() => handleProgOperator('XOR')} tone="func" />
+              <CalcButton label="NOT" onClick={handleProgNOT} tone="func" />
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 mb-3">
+              <CalcButton label="<<" onClick={() => handleProgOperator('<<')} tone="func" />
+              <CalcButton label=">>" onClick={() => handleProgOperator('>>')} tone="func" />
+              <CalcButton label="C" onClick={progClear} tone="func" />
+              <CalcButton label="←" onClick={progBackspace} tone="func" />
+            </div>
+
+            {progBase === 16 && (
+              <div className="grid grid-cols-6 gap-1.5 mb-1.5">
+                {['A', 'B', 'C', 'D', 'E', 'F'].map((d) => (
+                  <CalcButton
+                    key={d}
+                    label={d}
+                    onClick={() => progInputDigit(d)}
+                    tone="hex"
+                  />
+                ))}
               </div>
+            )}
 
-              <div className="space-y-4 mb-6">
-                <div>
-                  <label className="block text-sm text-white/60 mb-2">起始日期</label>
+            <div className="grid grid-cols-4 gap-1.5">
+              <CalcButton label="7" onClick={() => progInputDigit('7')} disabled={!isDigitEnabled(7)} />
+              <CalcButton label="8" onClick={() => progInputDigit('8')} disabled={!isDigitEnabled(8)} />
+              <CalcButton label="9" onClick={() => progInputDigit('9')} disabled={!isDigitEnabled(9)} />
+              <CalcButton label="÷" onClick={() => handleProgOperator('÷')} tone="op" />
+
+              <CalcButton label="4" onClick={() => progInputDigit('4')} disabled={!isDigitEnabled(4)} />
+              <CalcButton label="5" onClick={() => progInputDigit('5')} disabled={!isDigitEnabled(5)} />
+              <CalcButton label="6" onClick={() => progInputDigit('6')} disabled={!isDigitEnabled(6)} />
+              <CalcButton label="×" onClick={() => handleProgOperator('×')} tone="op" />
+
+              <CalcButton label="1" onClick={() => progInputDigit('1')} disabled={!isDigitEnabled(1)} />
+              <CalcButton label="2" onClick={() => progInputDigit('2')} disabled={!isDigitEnabled(2)} />
+              <CalcButton label="3" onClick={() => progInputDigit('3')} disabled={!isDigitEnabled(3)} />
+              <CalcButton label="-" onClick={() => handleProgOperator('-')} tone="op" />
+
+              <CalcButton label="0" onClick={() => progInputDigit('0')} span={2} />
+              <CalcButton label="+" onClick={() => handleProgOperator('+')} tone="op" />
+              <CalcButton label="=" onClick={handleProgEquals} tone="primary" />
+            </div>
+          </div>
+        )}
+
+        {/* ========== Date Mode ========== */}
+        {mode === 'date' && (
+          <div className="glass-card p-5 sm:p-6">
+            <div className="flex items-center justify-between mb-5">
+              <h2
+                className="text-base font-bold"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                日期计算
+              </h2>
+              <HelpButton />
+            </div>
+
+            <div className="space-y-4 mb-6">
+              <div>
+                <label
+                  htmlFor="calc-date-from"
+                  className="block text-sm font-medium mb-2"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  起始日期
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-4 py-2.5"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <input
+                    id="calc-date-from"
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#fb6400] transition-colors [color-scheme:dark]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-white/60 mb-2">结束日期</label>
-                  <input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#fb6400] transition-colors [color-scheme:dark]"
+                    className="site-focus-inner w-full bg-transparent text-sm"
+                    style={{ color: 'var(--home-text-primary)' }}
                   />
                 </div>
               </div>
-
-              {dateDiff ? (
-                <div className="space-y-4 ">
-                  <div className="text-center py-4 bg-white/5 rounded-xl">
-                    <div className="text-4xl font-bold text-[#fb6400] mb-1">{dateDiff.totalDays}</div>
-                    <div className="text-sm text-white/60">天</div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="text-center bg-white/5 rounded-xl py-3">
-                      <div className="text-xl font-semibold text-white">{dateDiff.years}</div>
-                      <div className="text-xs text-white/40">年</div>
-                    </div>
-                    <div className="text-center bg-white/5 rounded-xl py-3">
-                      <div className="text-xl font-semibold text-white">{dateDiff.months}</div>
-                      <div className="text-xs text-white/40">月</div>
-                    </div>
-                    <div className="text-center bg-white/5 rounded-xl py-3">
-                      <div className="text-xl font-semibold text-white">{dateDiff.days}</div>
-                      <div className="text-xs text-white/40">日</div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="flex justify-between bg-white/5 rounded-lg px-4 py-2.5">
-                      <span className="text-white/40">总周数</span>
-                      <span className="text-white">{dateDiff.totalWeeks} 周</span>
-                    </div>
-                    <div className="flex justify-between bg-white/5 rounded-lg px-4 py-2.5">
-                      <span className="text-white/40">总小时</span>
-                      <span className="text-white">{dateDiff.totalHours.toLocaleString()} h</span>
-                    </div>
-                    <div className="flex justify-between bg-white/5 rounded-lg px-4 py-2.5 col-span-2">
-                      <span className="text-white/40">总分钟</span>
-                      <span className="text-white">{dateDiff.totalMinutes.toLocaleString()} min</span>
-                    </div>
-                  </div>
+              <div>
+                <label
+                  htmlFor="calc-date-to"
+                  className="block text-sm font-medium mb-2"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  结束日期
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-4 py-2.5"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
+                  <input
+                    id="calc-date-to"
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="site-focus-inner w-full bg-transparent text-sm"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  />
                 </div>
-              ) : (
-                <div className="text-center py-10">
-                  <div className="text-4xl mb-3">📅</div>
-                  <p className="text-sm text-white/40">选择两个日期查看差值</p>
-                </div>
-              )}
+              </div>
             </div>
-          )}
-        </div>
-      </main>
+
+            {dateDiff ? (
+              <div className="space-y-4">
+                <div
+                  className="text-center py-4 rounded-2xl"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
+                  <div
+                    className="text-4xl font-bold font-mono tabular-nums mb-1"
+                    style={{ color: 'var(--home-accent-ink)' }}
+                  >
+                    {dateDiff.totalDays}
+                  </div>
+                  <div
+                    className="text-sm font-medium"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    天
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { val: dateDiff.years, label: '年' },
+                    { val: dateDiff.months, label: '月' },
+                    { val: dateDiff.days, label: '日' },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="text-center rounded-xl py-3"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                      }}
+                    >
+                      <div
+                        className="text-xl font-bold font-mono"
+                        style={{ color: 'var(--home-text-primary)' }}
+                      >
+                        {item.val}
+                      </div>
+                      <div
+                        className="text-xs mt-0.5"
+                        style={{ color: 'var(--home-text-secondary)' }}
+                      >
+                        {item.label}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div
+                    className="flex justify-between rounded-xl px-4 py-2.5"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
+                    <span style={{ color: 'var(--home-text-secondary)' }}>总周数</span>
+                    <span
+                      className="font-semibold font-mono"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      {dateDiff.totalWeeks} 周
+                    </span>
+                  </div>
+                  <div
+                    className="flex justify-between rounded-xl px-4 py-2.5"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
+                    <span style={{ color: 'var(--home-text-secondary)' }}>总小时</span>
+                    <span
+                      className="font-semibold font-mono"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      {dateDiff.totalHours.toLocaleString()} h
+                    </span>
+                  </div>
+                  <div
+                    className="flex justify-between rounded-xl px-4 py-2.5 col-span-2"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
+                    <span style={{ color: 'var(--home-text-secondary)' }}>总分钟</span>
+                    <span
+                      className="font-semibold font-mono"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      {dateDiff.totalMinutes.toLocaleString()} min
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-10">
+                <div className="text-4xl mb-3">📅</div>
+                <p
+                  className="text-sm"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  选择两个日期查看差值
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
       <HelpModal />
-    </div>
+    </ToolShell>
   );
 }

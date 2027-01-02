@@ -1,9 +1,10 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef, useEffect } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { Check, Image as ImageIcon, Upload } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 
 type OutFormat = 'image/webp' | 'image/jpeg';
@@ -118,165 +119,274 @@ export default function ImageCompress() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="image" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">图片压缩</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
+    <ToolShell
+      title="图片压缩"
+      toolId="image-compress"
+      category="image"
+      maxWidth="4xl"
+      icon={
+        <ImageIcon
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {/* Upload Area */}
+        <div
+          className="glass-card p-6 sm:p-8 cursor-pointer transition-all duration-200"
+          style={
+            isDragging
+              ? {
+                  borderColor: 'var(--home-accent)',
+                  backgroundColor: 'var(--home-tag-bg)',
+                }
+              : undefined
+          }
+          onClick={() => fileInputRef.current?.click()}
+          {...dropProps}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
+          {preview ? (
+            <div className="p-2 sm:p-4">
+              <img
+                src={preview}
+                alt="预览"
+                className="max-h-64 mx-auto rounded-xl shadow-lg"
+              />
+            </div>
+          ) : (
+            <div className="py-10 sm:py-12 text-center">
+              <div
+                className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+                style={{
+                  background: 'var(--home-icon-bg)',
+                  border: '1px solid var(--home-icon-border)',
+                  color: 'var(--home-accent-ink)',
+                }}
+              >
+                <Upload className="w-7 h-7" strokeWidth={1.8} />
+              </div>
+              <p
+                className="font-semibold mb-1.5"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴
+              </p>
+              <p
+                className="text-sm"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                支持各种常见图片格式，可压缩输出 WebP 或 JPG
+              </p>
+            </div>
+          )}
         </div>
-      </header>
 
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          {/* Upload Area */}
-          <div
-            className={`glass-card p-8 cursor-pointer transition-all duration-300 ${
-              isDragging
-                ? 'border-[#fb6400] bg-[#fb6400]/10'
-                : 'hover:border-white/20'
-            }`}
-            onClick={() => fileInputRef.current?.click()}
-            {...dropProps}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {preview ? (
-              <div className="p-4">
-                <img
-                  src={preview}
-                  alt="预览"
-                  className="max-h-64 mx-auto rounded-xl shadow-2xl"
-                />
-              </div>
-            ) : (
-              <div className="py-12 text-center">
-                <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                  <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <p className="text-white/70 font-medium mb-1">点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴</p>
-                <p className="text-sm text-white/40">支持各种常见图片格式，可压缩输出 WebP 或 JPG</p>
-              </div>
-            )}
+        {error && (
+          <div className="mt-4">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
           </div>
+        )}
 
-          {error && <p className="text-center text-sm text-red-400 mt-3">{error}</p>}
+        {/* Compression Settings */}
+        {file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <div className="flex items-center justify-between mb-4">
+              <span
+                className="text-sm font-semibold"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                压缩设置
+              </span>
+              <span
+                className="text-sm font-mono tabular-nums"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                原始大小: {formatSize(file.size)}
+              </span>
+            </div>
 
-          {/* Compression Settings */}
-          {file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-medium text-white/70">压缩质量</span>
-                <span className="text-sm text-white/50">
-                  原始大小: {formatSize(file.size)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-medium text-white/70">输出格式</span>
-                <div className="flex gap-2">
-                  {FORMAT_OPTIONS.filter(o => o.value !== 'image/webp' || webpSupported).map(o => (
+            <div className="flex items-center justify-between mb-2.5">
+              <span
+                className="text-sm font-medium"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                输出格式
+              </span>
+              <div className="flex gap-2">
+                {FORMAT_OPTIONS.filter(
+                  (o) => o.value !== 'image/webp' || webpSupported
+                ).map((o) => {
+                  const active = format === o.value;
+                  return (
                     <button
                       key={o.value}
+                      type="button"
                       onClick={() => setFormat(o.value)}
-                      className={`px-3 py-1 text-xs rounded-lg border transition-colors ${
-                        format === o.value
-                          ? 'border-[#fb6400] bg-[#fb6400]/15 text-[#fb6400]'
-                          : 'border-white/15 text-white/60 hover:bg-white/10'
-                      }`}
+                      className="px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+                      style={
+                        active
+                          ? {
+                              backgroundColor: 'var(--home-btn-primary-bg)',
+                              color: 'var(--home-btn-primary-fg)',
+                              border: '1px solid transparent',
+                            }
+                          : {
+                              backgroundColor: 'var(--home-input-bg)',
+                              color: 'var(--home-text-primary)',
+                              border: '1px solid var(--home-border-subtle)',
+                            }
+                      }
                     >
                       {o.label}
                     </button>
-                  ))}
-                </div>
-              </div>
-              <p className="text-xs text-white/35 mb-5">
-                {format === 'image/webp'
-                  ? 'WebP 体积通常比 JPG 更小，且保留透明背景'
-                  : 'JPG 不保留透明，透明部分会填成白底'}
-              </p>
-
-              <div className="relative mb-6">
-                <input
-                  type="range"
-                  min="10"
-                  max="100"
-                  value={quality}
-                  onChange={(e) => setQuality(Number(e.target.value))}
-                  className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-[#fb6400]"
-                />
-                <div className="flex justify-between mt-2">
-                  <span className="text-xs text-white/40">低质量</span>
-                  <span className="text-sm font-medium text-[#fb6400]">{quality}%</span>
-                  <span className="text-xs text-white/40">高质量</span>
-                </div>
-              </div>
-
-              <div className="flex space-x-3">
-                <button
-                  onClick={handleCompress}
-                  className="flex-1 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
-                >
-                  开始压缩
-                </button>
-                <button
-                  onClick={() => {
-                    setFile(null);
-                    setPreview('');
-                    setCompressed('');
-                  }}
-                  className="px-6 py-3 border border-white/20 rounded-xl hover:bg-white/10 transition-colors text-white/70"
-                >
-                  重置
-                </button>
+                  );
+                })}
               </div>
             </div>
-          )}
+            <p
+              className="text-xs mb-5"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              {format === 'image/webp'
+                ? 'WebP 体积通常比 JPG 更小，且保留透明背景'
+                : 'JPG 不保留透明，透明部分会填成白底'}
+            </p>
 
-          {/* Result */}
-          {compressed && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-2">
-                  <div className="w-6 h-6 bg-green-500/20 rounded-full flex items-center justify-center">
-                    <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <span className="font-medium text-white">压缩完成</span>
-                </div>
-                <span className="text-sm text-white/50">
-                  压缩后: {formatSize(compressedSize)} · 节省 {((1 - compressedSize / file!.size) * 100).toFixed(1)}%
+            <div className="relative mb-6">
+              <div className="flex items-center justify-between mb-2">
+                <span
+                  className="text-sm font-medium"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  压缩质量
+                </span>
+                <span
+                  className="text-sm font-bold font-mono tabular-nums"
+                  style={{ color: 'var(--home-accent-ink)' }}
+                >
+                  {quality}%
                 </span>
               </div>
-
-              <img
-                src={compressed}
-                alt="压缩后"
-                className="max-h-64 mx-auto rounded-xl shadow-2xl mb-6"
+              <input
+                type="range"
+                min="10"
+                max="100"
+                value={quality}
+                onChange={(e) => setQuality(Number(e.target.value))}
+                className="w-full h-2 rounded-full cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-chip-muted-bg)',
+                  accentColor: 'var(--home-accent)',
+                }}
               />
+              <div className="flex justify-between mt-1.5">
+                <span
+                  className="text-xs"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  低质量
+                </span>
+                <span
+                  className="text-xs"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  高质量
+                </span>
+              </div>
+            </div>
 
+            <div className="flex gap-3">
               <button
-                onClick={handleDownload}
-                className="w-full bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white py-3 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all font-medium"
+                type="button"
+                onClick={handleCompress}
+                className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-btn-primary-bg)',
+                  color: 'var(--home-btn-primary-fg)',
+                }}
               >
-                下载压缩图片
+                开始压缩
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFile(null);
+                  setPreview('');
+                  setCompressed('');
+                }}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                  color: 'var(--home-text-primary)',
+                }}
+              >
+                重置
               </button>
             </div>
-          )}
-        </div>
-      </main>
-    </div>
+          </div>
+        )}
+
+        {/* Result */}
+        {compressed && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-6 h-6 rounded-full flex items-center justify-center"
+                  style={{
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    color: '#059669',
+                  }}
+                >
+                  <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                </div>
+                <span
+                  className="font-semibold"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  压缩完成
+                </span>
+              </div>
+              <span
+                className="text-sm font-mono tabular-nums"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                压缩后: {formatSize(compressedSize)} · 节省{' '}
+                {((1 - compressedSize / file!.size) * 100).toFixed(1)}%
+              </span>
+            </div>
+
+            <img
+              src={compressed}
+              alt="压缩后"
+              className="max-h-64 mx-auto rounded-xl shadow-lg mb-6"
+            />
+
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="w-full py-3 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.99] cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-btn-primary-bg)',
+                color: 'var(--home-btn-primary-fg)',
+              }}
+            >
+              下载压缩图片
+            </button>
+          </div>
+        )}
+      </div>
+    </ToolShell>
   );
 }

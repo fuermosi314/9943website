@@ -13,7 +13,6 @@ export type NativeBrandId =
   | 'virustotal'
   | 'pdf24'
   | 'learngitbranching'
-  | 'valorant-sens'
   | 'runoob';
 
 export interface HomeToolMeta {
@@ -194,6 +193,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['毫秒检索', '极低占用', '官方镜像'],
     isExternalOrApp: true,
     nativeBrandId: 'everything',
+    nativeImageSrc: '/site-icons/everything.ico',
   },
   treesize: {
     shortDesc: '可视化扫描磁盘空间定位大文件',
@@ -201,6 +201,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['磁盘分析', '定位大文件', '清理助手'],
     isExternalOrApp: true,
     nativeBrandId: 'treesize',
+    nativeImageSrc: '/site-icons/treesize.ico',
   },
   steam: {
     shortDesc: 'Steam 官方客户端多平台下载页',
@@ -208,6 +209,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['官方直链', '三端支持', '游戏平台'],
     isExternalOrApp: true,
     nativeBrandId: 'steam',
+    nativeImageSrc: '/site-icons/steam.png',
   },
   steampp: {
     shortDesc: '开源 Steam 社区加速与令牌工具箱',
@@ -215,6 +217,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['社区加速', '令牌管理', '开源免费'],
     isExternalOrApp: true,
     nativeBrandId: 'steampp',
+    nativeImageSrc: '/site-icons/steampp.png',
   },
   uuremote: {
     shortDesc: '真 4K 免费远控与跨端文件传输',
@@ -222,25 +225,14 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['真 4K 高帧', '文件传输', '免费远控'],
     isExternalOrApp: true,
     nativeBrandId: 'uuremote',
+    nativeImageSrc: '/site-icons/uuremote.ico',
   },
   tbtool: {
     shortDesc: '开源无捆绑 DIY 硬件检测工具集',
     detailDesc: '装机与硬件玩家口碑合集，涵盖 CPU、显卡、硬盘检测烤机且开源无捆绑。',
     highlights: ['硬件检测', '无捆绑', '装机必备'],
     isExternalOrApp: true,
-    nativeImageSrc: '/tbtool.png',
-  },
-  'desktop-cleaner': {
-    shortDesc: 'AI 自动归类与整理 Windows 桌面',
-    detailDesc: 'AI 驱动的桌面图标智能收纳软件，一键分类文件并优化清爽桌面布局。',
-    highlights: ['AI 归类', '桌面软件', '一键整理'],
-    isExternalOrApp: true,
-  },
-  'smart-danmu': {
-    shortDesc: 'AI 生成趣味陪伴桌面弹幕助手',
-    detailDesc: '在桌面悬浮播放 AI 生成的趣味互动弹幕，让工作与学习桌面更有陪伴感。',
-    highlights: ['AI 弹幕', '桌面陪伴', '轻量客户端'],
-    isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/tbtool.png',
   },
   'online-compiler': {
     shortDesc: 'C/C++/Python/Java/Go 在线编译',
@@ -254,6 +246,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['手绘白板', '架构流程图', '多人协作'],
     isExternalOrApp: true,
     nativeBrandId: 'excalidraw',
+    nativeImageSrc: '/site-icons/excalidraw.png',
   },
   carbon: {
     shortDesc: '一键生成高颜值精美代码截图',
@@ -261,12 +254,14 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['代码美图', '多主题', '高清导出'],
     isExternalOrApp: true,
     nativeBrandId: 'carbon',
+    nativeImageSrc: '/site-icons/carbon.png',
   },
   jsonformatter: {
     shortDesc: 'JSON 在线格式化、校验与树形浏览',
     detailDesc: '快速美化压缩 JSON 数据，自动定位语法错误并支持交互式树形节点展开查看。',
     highlights: ['语法校验', '树形视图', '美化压缩'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/jsonformatter.svg',
   },
   codesandbox: {
     shortDesc: '云端前端代码沙箱秒建项目预览',
@@ -274,6 +269,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['云端 IDE', '前端沙箱', '实时预览'],
     isExternalOrApp: true,
     nativeBrandId: 'codesandbox',
+    nativeImageSrc: '/site-icons/codesandbox.png',
   },
   photopea: {
     shortDesc: '网页版 PS，直开 PSD / Sketch / AI',
@@ -281,12 +277,14 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['兼容 PSD', '免安装', '专业修图'],
     isExternalOrApp: true,
     nativeBrandId: 'photopea',
+    nativeImageSrc: '/site-icons/photopea.png',
   },
   kms: {
     shortDesc: 'Windows 与 Office 一键 KMS 激活',
     detailDesc: '提供清晰的系统与办公套件 KMS 激活脚本及命令指引，快速完成批量授权配置。',
     highlights: ['Windows', 'Office', '命令指引'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/kms.svg',
   },
   pdf24: {
     shortDesc: '全能免费在线 PDF 处理工具合集',
@@ -294,54 +292,63 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['全能 PDF', '免费无水印', '云端便捷'],
     isExternalOrApp: true,
     nativeBrandId: 'pdf24',
+    nativeImageSrc: '/site-icons/pdf24.svg',
   },
   s7zy: {
     shortDesc: '设计办公与系统软件精选资源库',
     detailDesc: '整理常用设计、剪辑、办公及系统实用软件下载索引，分类清晰便于检索。',
     highlights: ['设计软件', '办公套件', '精选索引'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/s7zy.png',
   },
   fmhy: {
     shortDesc: '全球社区维护的免费资源导航库',
     detailDesc: '互联网规模领先的开源免费资源百科导航，覆盖工具、影音、阅读与学习领域。',
     highlights: ['开源百科', '海量精选', '持续更新'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/fmhy.png',
   },
   bmcx: {
     shortDesc: 'IP、手机号与邮编便民在线查询',
     detailDesc: '汇集 IP 归属、手机号段、行政邮编与日常便民信息的老牌快捷查询站。',
     highlights: ['IP / 号段', '便民大全', '快速查询'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/bmcx.png',
   },
   aikanbot: {
     shortDesc: '免注册全网免费影视资源搜索引擎',
     detailDesc: '输入片名即可聚合检索全网免费电影与剧集在线播放源，简洁直达无需注册。',
     highlights: ['影视聚合', '免注册', '搜片直达'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/aikanbot.svg',
   },
   imagesplitter: {
     shortDesc: '在线九宫格与自定义行列图片切割',
     detailDesc: '自由设定行列数或网格比例将大图切成多张小图，适合朋友圈九宫格与长图切片。',
     highlights: ['九宫格切图', '自由网格', '批量打包'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/imagesplitter.png',
   },
   qinight: {
     shortDesc: '人工严选的黑科技实用网站导航',
     detailDesc: '人工筛选并持续维护的工具、设计、学习与效率网站合集，发掘冷门宝藏站点。',
     highlights: ['人工筛选', '分类清晰', '宝藏导航'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/qinight.png',
   },
   phwalls: {
     shortDesc: '免注册海量高清手机壁纸免费下载',
     detailDesc: '精选多风格高分辨率手机锁屏与主屏壁纸，按机型分辨率适配且无需登录下载。',
     highlights: ['高清壁纸', '多分辨率', '免登录'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/phwalls.png',
   },
   paperme: {
     shortDesc: '定制方格、横线、五线谱打印纸',
     detailDesc: '自由调整网格间距、线条颜色与纸张规格，一键导出高清 PDF 随时打印使用。',
     highlights: ['方格 / 五线谱', '间距定制', 'PDF 打印'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/paperme.png',
   },
   virustotal: {
     shortDesc: '70+ 杀毒引擎联合在线查毒检测',
@@ -349,6 +356,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['70+ 引擎', '文件 / 网址', '权威查毒'],
     isExternalOrApp: true,
     nativeBrandId: 'virustotal',
+    nativeImageSrc: '/site-icons/virustotal.png',
   },
   learngitbranching: {
     shortDesc: '可视化闯关交互式学习 Git 分支',
@@ -356,18 +364,21 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['可视化分支', '闯关学习', '中文支持'],
     isExternalOrApp: true,
     nativeBrandId: 'learngitbranching',
+    nativeImageSrc: '/site-icons/learngitbranching.ico',
   },
   aishort: {
     shortDesc: '精选 AI 提示词库一键复制使用',
     detailDesc: '按写作、编程、翻译等场景归类的精选 Prompt 提示词卡片，一键复制直用。',
     highlights: ['场景分类', 'Prompt 精选', '一键复制'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/aishort.png',
   },
   cook: {
     shortDesc: '按现有食材匹配家常菜做法指南',
     detailDesc: '勾选冰箱里现有的食材与厨具，立即筛选可做的家常菜谱与清晰步骤视频。',
     highlights: ['按料选菜', '家常菜谱', '新手友好'],
     isExternalOrApp: true,
+    nativeImageSrc: '/site-icons/cook.png',
   },
   runoob: {
     shortDesc: '前后端全栈编程入门在线中文教程',
@@ -375,26 +386,21 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['全栈教程', '中文文档', '在线实例'],
     isExternalOrApp: true,
     nativeBrandId: 'runoob',
+    nativeImageSrc: '/site-icons/runoob.png',
   },
   'human-benchmark': {
     shortDesc: '趣味测试反应速度、记忆与打字力',
     detailDesc: '经典在线认知基准测试，包含视觉反应、数字记忆、序列记忆与黑猩猩测试。',
     highlights: ['反应测试', '记忆挑战', '全球百分位'],
     isExternalOrApp: true,
-  },
-  'valorant-sens': {
-    shortDesc: '结合 DPI 测算专属无畏契约灵敏度',
-    detailDesc: '根据鼠标 DPI 与瞄准微调测试，科学计算适合个人手感的 VALORANT 灵敏度与 eDPI。',
-    highlights: ['eDPI 测算', '瞄准微调', '无畏契约'],
-    isExternalOrApp: true,
-    nativeBrandId: 'valorant-sens',
+    nativeImageSrc: '/site-icons/human-benchmark.png',
   },
   steamshare: {
     shortDesc: 'Steam 热门游戏账号便捷租赁商城',
     detailDesc: '提供 Steam 热门单机与联机大作账号短租服务，支持快速取号与在线续租。',
     highlights: ['热门大作', '快速取号', '在线续租'],
     isExternalOrApp: true,
-    nativeImageSrc: '/steamshare.png',
+    nativeImageSrc: '/site-icons/steamshare.svg',
   },
 };
 
@@ -405,7 +411,7 @@ export function getHomeToolMeta(tool: Tool): HomeToolMeta {
     shortDesc: tool.description.slice(0, 16),
     detailDesc: tool.description,
     highlights: tool.tags.slice(0, 3),
-    isExternalOrApp: Boolean(tool.externalUrl || tool.category === 'software'),
+    isExternalOrApp: Boolean(tool.externalUrl),
   };
 }
 

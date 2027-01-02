@@ -1,19 +1,15 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useMemo } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { ArrowDown, ArrowLeftRight, Ruler } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import { useToolHistory } from '@/lib/useToolHistory';
 
-// ============ 类型定义 ============
 type Category = 'length' | 'weight' | 'temperature' | 'area' | 'volume' | 'time';
 
 interface UnitInfo {
   id: string;
   name: string;
-  // 每个单位相对于基准单位的转换因子
-  // 值 x factor = 基准单位值
-  // temperature 需要特殊处理，factor 用 NaN 标记
   factor: number;
 }
 
@@ -25,7 +21,6 @@ interface CategoryInfo {
   baseUnit: string;
 }
 
-// ============ 单位数据 ============
 const categories: CategoryInfo[] = [
   {
     id: 'length',
@@ -110,53 +105,57 @@ const categories: CategoryInfo[] = [
   },
 ];
 
-// ============ 换算逻辑 ============
 function temperatureConvert(value: number, from: string, to: string): number {
   if (from === to) return value;
 
-  // 先转为摄氏度
   let celsius: number;
   switch (from) {
-    case 'c': celsius = value; break;
-    case 'f': celsius = (value - 32) * 5 / 9; break;
-    case 'k': celsius = value - 273.15; break;
-    default: return NaN;
+    case 'c':
+      celsius = value;
+      break;
+    case 'f':
+      celsius = ((value - 32) * 5) / 9;
+      break;
+    case 'k':
+      celsius = value - 273.15;
+      break;
+    default:
+      return NaN;
   }
 
-  // 再从摄氏度转为目标
   switch (to) {
-    case 'c': return celsius;
-    case 'f': return celsius * 9 / 5 + 32;
-    case 'k': return celsius + 273.15;
-    default: return NaN;
+    case 'c':
+      return celsius;
+    case 'f':
+      return (celsius * 9) / 5 + 32;
+    case 'k':
+      return celsius + 273.15;
+    default:
+      return NaN;
   }
 }
 
-function convert(value: number, fromUnit: UnitInfo, toUnit: UnitInfo, categoryId: Category): number {
+function convert(
+  value: number,
+  fromUnit: UnitInfo,
+  toUnit: UnitInfo,
+  categoryId: Category
+): number {
   if (categoryId === 'temperature') {
     return temperatureConvert(value, fromUnit.id, toUnit.id);
   }
-  // 通用公式：value * fromFactor / toFactor
   return (value * fromUnit.factor) / toUnit.factor;
 }
 
-// ============ 格式化结果 ============
 function formatResult(value: number): string {
   if (isNaN(value) || !isFinite(value)) return '—';
-
-  // 对于非常大或非常小的数字使用科学计数法
   if (Math.abs(value) >= 1e12 || (Math.abs(value) < 1e-6 && value !== 0)) {
     return value.toExponential(6);
   }
-
-  // 最多保留 8 位小数，去掉末尾零
   const str = value.toFixed(8);
-  // 去掉末尾多余的零
-  const trimmed = str.replace(/\.?0+$/, '');
-  return trimmed;
+  return str.replace(/\.?0+$/, '');
 }
 
-// ============ 组件 ============
 export default function UnitConverter() {
   useToolHistory('unit-converter');
   const [activeCategory, setActiveCategory] = useState<Category>('length');
@@ -174,7 +173,6 @@ export default function UnitConverter() {
     return convert(num, fromUnitInfo, toUnitInfo, activeCategory);
   }, [inputValue, fromUnitInfo, toUnitInfo, activeCategory]);
 
-  // 切换类别时重置单位选择
   const handleCategoryChange = (cat: Category) => {
     setActiveCategory(cat);
     const info = categories.find((c) => c.id === cat)!;
@@ -183,230 +181,378 @@ export default function UnitConverter() {
     setInputValue('');
   };
 
-  // 交换从/到单位
   const handleSwap = () => {
     setFromUnit(toUnit);
     setToUnit(fromUnit);
   };
 
-  // 常用换算快捷项
   const quickPairs: Record<Category, [string, string][]> = {
-    length: [['m', 'ft'], ['km', 'mi'], ['cm', 'in']],
-    weight: [['kg', 'lb'], ['g', 'oz'], ['t', 'lb']],
-    temperature: [['c', 'f'], ['c', 'k'], ['f', 'k']],
-    area: [['m2', 'ft2'], ['ha', 'ac'], ['km2', 'm2']],
-    volume: [['l', 'gal'], ['ml', 'l'], ['m3', 'gal']],
-    time: [['h', 'min'], ['d', 'h'], ['wk', 'd']],
+    length: [
+      ['m', 'ft'],
+      ['km', 'mi'],
+      ['cm', 'in'],
+    ],
+    weight: [
+      ['kg', 'lb'],
+      ['g', 'oz'],
+      ['t', 'lb'],
+    ],
+    temperature: [
+      ['c', 'f'],
+      ['c', 'k'],
+      ['f', 'k'],
+    ],
+    area: [
+      ['m2', 'ft2'],
+      ['ha', 'ac'],
+      ['km2', 'm2'],
+    ],
+    volume: [
+      ['l', 'gal'],
+      ['ml', 'l'],
+      ['m3', 'gal'],
+    ],
+    time: [
+      ['h', 'min'],
+      ['d', 'h'],
+      ['wk', 'd'],
+    ],
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      {/* 顶部导航 */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="life" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">单位换算</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in animate-slide-up">
-          {/* 类别选择 */}
-          <div className="glass-card p-4 mb-6">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              {categories.map((cat) => (
+    <ToolShell
+      title="单位换算"
+      toolId="unit-converter"
+      category="life"
+      maxWidth="4xl"
+      icon={
+        <Ruler
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {/* 类别选择 */}
+        <div className="glass-card p-3 sm:p-4 mb-6">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            {categories.map((cat) => {
+              const active = activeCategory === cat.id;
+              return (
                 <button
                   key={cat.id}
+                  type="button"
                   onClick={() => handleCategoryChange(cat.id)}
-                  className={`py-3 rounded-xl text-sm font-medium transition-all ${
-                    activeCategory === cat.id
-                      ? 'bg-[#fb6400] text-white shadow-lg shadow-orange-500/30'
-                      : 'bg-white/5 text-white/60 hover:bg-white/10'
-                  }`}
+                  className="py-2.5 sm:py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                        }
+                      : {
+                          backgroundColor: 'var(--home-input-bg)',
+                          border: '1px solid var(--home-border-subtle)',
+                          color: 'var(--home-text-primary)',
+                        }
+                  }
                 >
-                  <span className="block text-lg mb-1">{cat.icon}</span>
+                  <span className="block text-lg mb-0.5">{cat.icon}</span>
                   {cat.name}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </div>
 
-          {/* 换算区域 */}
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
-            {/* 左侧：输入 & 换算 */}
-            <div className="md:col-span-3 space-y-6">
-              {/* 从 / 到 单位选择 */}
-              <div className="glass-card p-6 animate-slide-up">
-                <div className="flex items-center gap-3">
-                  {/* 从 */}
-                  <div className="flex-1">
-                    <label className="block text-xs text-white/40 mb-2">从</label>
-                    <select
-                      value={fromUnit}
-                      onChange={(e) => setFromUnit(e.target.value)}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#fb6400] transition-all appearance-none cursor-pointer"
-                    >
-                      {currentCategory.units.map((u) => (
-                        <option key={u.id} value={u.id} className="bg-[#1a1a2e] text-white">
-                          {u.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* 交换按钮 */}
-                  <button
-                    onClick={handleSwap}
-                    className="mt-6 w-10 h-10 flex items-center justify-center rounded-full bg-white/5 hover:bg-[#fb6400]/20 border border-white/10 hover:border-[#fb6400]/40 transition-all group"
-                    title="交换单位"
+        {/* 换算区域 */}
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
+          {/* 左侧：输入 & 换算 */}
+          <div className="md:col-span-3 space-y-5">
+            {/* 从 / 到 单位选择 */}
+            <div className="glass-card p-5 sm:p-6 animate-slide-up">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="flex-1 min-w-0">
+                  <label
+                    htmlFor="unit-from"
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: 'var(--home-text-secondary)' }}
                   >
-                    <svg
-                      className="w-5 h-5 text-white/50 group-hover:text-[#fb6400] transition-colors"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16l-4-4m0 0l4-4m-4 4h18" />
-                    </svg>
-                  </button>
+                    从
+                  </label>
+                  <select
+                    id="unit-from"
+                    value={fromUnit}
+                    onChange={(e) => setFromUnit(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                      color: 'var(--home-text-primary)',
+                    }}
+                  >
+                    {currentCategory.units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  {/* 到 */}
-                  <div className="flex-1">
-                    <label className="block text-xs text-white/40 mb-2">到</label>
-                    <select
-                      value={toUnit}
-                      onChange={(e) => setToUnit(e.target.value)}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-[#fb6400] transition-all appearance-none cursor-pointer"
-                    >
-                      {currentCategory.units.map((u) => (
-                        <option key={u.id} value={u.id} className="bg-[#1a1a2e] text-white">
-                          {u.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <button
+                  type="button"
+                  onClick={handleSwap}
+                  className="mt-5 w-10 h-10 flex items-center justify-center rounded-full shrink-0 transition-all cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--home-tag-bg)',
+                    border: '1px solid var(--home-tag-border)',
+                    color: 'var(--home-accent-ink)',
+                  }}
+                  title="交换单位"
+                  aria-label="交换单位"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                </button>
+
+                <div className="flex-1 min-w-0">
+                  <label
+                    htmlFor="unit-to"
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    到
+                  </label>
+                  <select
+                    id="unit-to"
+                    value={toUnit}
+                    onChange={(e) => setToUnit(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                      color: 'var(--home-text-primary)',
+                    }}
+                  >
+                    {currentCategory.units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
+            </div>
 
-              {/* 输入框 */}
-              <div className="glass-card p-6 animate-slide-up" style={{ animationDelay: '100ms' }}>
-                <label className="block text-sm font-medium text-white mb-3">
-                  输入数值
-                  <span className="text-white/40 ml-2">({fromUnitInfo.name})</span>
-                </label>
+            {/* 输入框 */}
+            <div
+              className="glass-card p-5 sm:p-6 animate-slide-up"
+              style={{ animationDelay: '60ms' }}
+            >
+              <label
+                htmlFor="unit-input"
+                className="block text-sm font-bold mb-3"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                输入数值
+                <span
+                  className="font-normal ml-2"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  ({fromUnitInfo.name})
+                </span>
+              </label>
+              <div
+                className="site-focus-shell rounded-xl px-4 py-3"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
                 <input
+                  id="unit-input"
                   type="number"
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   placeholder={`请输入 ${fromUnitInfo.name} 数值`}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white text-lg placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
+                  className="site-focus-inner w-full bg-transparent text-base font-mono"
+                  style={{ color: 'var(--home-text-primary)' }}
                 />
               </div>
+            </div>
 
-              {/* 常用换算快捷 */}
-              <div className="glass-card p-6 animate-slide-up" style={{ animationDelay: '200ms' }}>
-                <h2 className="text-base font-semibold text-white mb-4">常用换算</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {quickPairs[activeCategory].map(([f, t]) => {
-                    const fInfo = currentCategory.units.find((u) => u.id === f);
-                    const tInfo = currentCategory.units.find((u) => u.id === t);
-                    if (!fInfo || !tInfo) return null;
+            {/* 常用换算快捷 */}
+            <div
+              className="glass-card p-5 sm:p-6 animate-slide-up"
+              style={{ animationDelay: '120ms' }}
+            >
+              <h2
+                className="text-base font-bold mb-4"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                常用换算
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {quickPairs[activeCategory].map(([f, t]) => {
+                  const fInfo = currentCategory.units.find((u) => u.id === f);
+                  const tInfo = currentCategory.units.find((u) => u.id === t);
+                  if (!fInfo || !tInfo) return null;
+                  return (
+                    <button
+                      key={`${f}-${t}`}
+                      type="button"
+                      onClick={() => {
+                        setFromUnit(f);
+                        setToUnit(t);
+                      }}
+                      className="py-3 px-4 rounded-xl text-center text-sm font-medium transition-all cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                        color: 'var(--home-text-primary)',
+                      }}
+                    >
+                      {fInfo.name} → {tInfo.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* 右侧：结果 */}
+          <div className="md:col-span-2">
+            <div
+              className="glass-card p-5 sm:p-6 md:sticky md:top-24 animate-slide-up"
+              style={{ animationDelay: '90ms' }}
+            >
+              <h2
+                className="text-base font-bold mb-5"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                换算结果
+              </h2>
+
+              {result !== null ? (
+                <div className="space-y-5 animate-fade-in">
+                  <div className="text-center">
+                    <div
+                      className="text-xs font-medium mb-1"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      {fromUnitInfo.name}
+                    </div>
+                    <div
+                      className="text-2xl font-bold font-mono tabular-nums break-all"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
+                      {formatResult(parseFloat(inputValue))}
+                    </div>
+                  </div>
+
+                  <div
+                    className="flex justify-center"
+                    style={{ color: 'var(--home-accent-ink)' }}
+                  >
+                    <ArrowDown className="w-5 h-5" />
+                  </div>
+
+                  <div className="text-center">
+                    <div
+                      className="text-xs font-medium mb-1"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      {toUnitInfo.name}
+                    </div>
+                    <div
+                      className="text-3xl sm:text-4xl font-bold font-mono tabular-nums break-all"
+                      style={{ color: 'var(--home-accent-ink)' }}
+                    >
+                      {formatResult(result)}
+                    </div>
+                  </div>
+
+                  <div
+                    className="pt-4 border-t"
+                    style={{ borderColor: 'var(--home-divider)' }}
+                  >
+                    <p
+                      className="text-xs font-mono text-center"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      1 {fromUnitInfo.name} ={' '}
+                      {formatResult(
+                        convert(1, fromUnitInfo, toUnitInfo, activeCategory)
+                      )}{' '}
+                      {toUnitInfo.name}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-10">
+                  <div className="text-4xl mb-3">🔢</div>
+                  <p
+                    className="text-sm leading-relaxed"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    输入数值查看
+                    <br />
+                    换算结果
+                  </p>
+                </div>
+              )}
+
+              {/* 类别所有单位速查 */}
+              <div
+                className="mt-7 pt-5 border-t"
+                style={{ borderColor: 'var(--home-divider)' }}
+              >
+                <h3
+                  className="text-xs font-semibold mb-3"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  {currentCategory.name}单位参考
+                </h3>
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                  {currentCategory.units.map((u) => {
+                    let ratio: string;
+                    if (activeCategory === 'temperature') {
+                      ratio = '—';
+                    } else {
+                      const baseValue = convert(
+                        1,
+                        u,
+                        currentCategory.units[0],
+                        activeCategory
+                      );
+                      ratio = `1 ${u.name} = ${formatResult(baseValue)} ${currentCategory.units[0].name}`;
+                    }
                     return (
-                      <button
-                        key={`${f}-${t}`}
-                        onClick={() => {
-                          setFromUnit(f);
-                          setToUnit(t);
-                        }}
-                        className="py-3 px-4 bg-white/5 hover:bg-white/10 rounded-xl text-center transition-all"
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between gap-2 text-xs"
                       >
-                        <div className="text-sm text-white/80">
-                          {fInfo.name} → {tInfo.name}
-                        </div>
-                      </button>
+                        <span
+                          className="font-medium"
+                          style={{ color: 'var(--home-text-primary)' }}
+                        >
+                          {u.name}
+                        </span>
+                        <span
+                          className="font-mono text-right"
+                          style={{ color: 'var(--home-text-secondary)' }}
+                        >
+                          {ratio}
+                        </span>
+                      </div>
                     );
                   })}
                 </div>
               </div>
             </div>
-
-            {/* 右侧：结果 */}
-            <div className="md:col-span-2">
-              <div className="glass-card p-6 sticky top-28 animate-slide-up" style={{ animationDelay: '150ms' }}>
-                <h2 className="text-base font-semibold text-white mb-5">换算结果</h2>
-
-                {result !== null ? (
-                  <div className="space-y-6 animate-fade-in">
-                    {/* 输入值 */}
-                    <div className="text-center">
-                      <div className="text-sm text-white/40 mb-1">{fromUnitInfo.name}</div>
-                      <div className="text-2xl font-bold text-white/80">
-                        {formatResult(parseFloat(inputValue))}
-                      </div>
-                    </div>
-
-                    {/* 箭头 */}
-                    <div className="text-center text-[#fb6400] text-xl">↓</div>
-
-                    {/* 结果值 */}
-                    <div className="text-center">
-                      <div className="text-sm text-white/40 mb-1">{toUnitInfo.name}</div>
-                      <div className="text-4xl font-bold text-[#fb6400]">
-                        {formatResult(result)}
-                      </div>
-                    </div>
-
-                    {/* 换算公式 */}
-                    <div className="pt-4 border-t border-white/10">
-                      <p className="text-xs text-white/30 text-center">
-                        1 {fromUnitInfo.name} = {formatResult(convert(1, fromUnitInfo, toUnitInfo, activeCategory))} {toUnitInfo.name}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="text-4xl mb-3">🔢</div>
-                    <p className="text-sm text-white/40">
-                      输入数值查看
-                      <br />
-                      换算结果
-                    </p>
-                  </div>
-                )}
-
-                {/* 类别所有单位速查 */}
-                <div className="mt-8 pt-6 border-t border-white/10">
-                  <h3 className="text-sm font-medium text-white/60 mb-3">
-                    {currentCategory.name}单位参考
-                  </h3>
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {currentCategory.units.map((u) => {
-                      // 显示每个单位相对基准的换算
-                      let ratio: string;
-                      if (activeCategory === 'temperature') {
-                        ratio = '—';
-                      } else {
-                        const baseValue = convert(1, u, currentCategory.units[0], activeCategory);
-                        ratio = `1 ${u.name} = ${formatResult(baseValue)} ${currentCategory.units[0].name}`;
-                      }
-                      return (
-                        <div key={u.id} className="flex items-center justify-between text-xs">
-                          <span className="text-white/50">{u.name}</span>
-                          <span className="text-white/30">{ratio}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

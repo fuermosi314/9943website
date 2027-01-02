@@ -1,9 +1,9 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useCallback } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { Check, Copy, Dices } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import { useToolHistory } from '@/lib/useToolHistory';
 
 type Mode = 'number' | 'string' | 'uuid' | 'password';
 
@@ -12,7 +12,8 @@ function generateRandomNumber(min: number, max: number): number {
 }
 
 function generateRandomString(length: number): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const chars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let result = '';
   for (let i = 0; i < length; i++) {
     result += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -83,17 +84,29 @@ export default function RandomGenerator() {
         case 'number': {
           const min = parseInt(minVal) || 0;
           const max = parseInt(maxVal) || 100;
-          res.push(String(generateRandomNumber(Math.min(min, max), Math.max(min, max))));
+          res.push(
+            String(
+              generateRandomNumber(Math.min(min, max), Math.max(min, max))
+            )
+          );
           break;
         }
         case 'string':
-          res.push(generateRandomString(Math.min(Math.max(parseInt(strLength) || 16, 1), 256)));
+          res.push(
+            generateRandomString(
+              Math.min(Math.max(parseInt(strLength) || 16, 1), 256)
+            )
+          );
           break;
         case 'uuid':
           res.push(generateUUID());
           break;
         case 'password':
-          res.push(generatePassword(Math.min(Math.max(parseInt(pwdLength) || 16, 4), 128)));
+          res.push(
+            generatePassword(
+              Math.min(Math.max(parseInt(pwdLength) || 16, 4), 128)
+            )
+          );
           break;
       }
     }
@@ -110,185 +123,351 @@ export default function RandomGenerator() {
   ];
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="entertainment" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">随机数生成器</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in animate-slide-up">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* 结果显示 */}
-            <div className="md:col-span-1">
-              <div className="glass-card p-6 sticky top-28">
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-base font-semibold text-white">生成结果</h2>
-                  {results.length > 1 && (
-                    <button
-                      onClick={handleCopyAll}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
-                    >
-                      {copiedIndex === -1 ? '已复制' : '复制全部'}
-                    </button>
-                  )}
-                </div>
-
-                {results.length > 0 ? (
-                  <div className="space-y-2 animate-fade-in">
-                    {results.map((item, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2 group"
-                      >
-                        <span className="text-sm text-white font-mono truncate mr-2 flex-1">
-                          {item}
-                        </span>
-                        <button
-                          onClick={() => handleCopy(item, i)}
-                          className="shrink-0 text-xs text-white/30 hover:text-[#fb6400] transition-colors opacity-0 group-hover:opacity-100"
-                        >
-                          {copiedIndex === i ? '✓' : '复制'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8">
-                    <div className="text-4xl mb-3">🎲</div>
-                    <p className="text-sm text-white/40">
-                      选择模式并点击生成
-                      <br />
-                      获取随机结果
-                    </p>
-                  </div>
+    <ToolShell
+      title="随机数生成器"
+      toolId="random-generator"
+      category="entertainment"
+      maxWidth="4xl"
+      icon={
+        <Dices
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* 结果显示 */}
+          <div className="md:col-span-1">
+            <div className="glass-card p-5 sm:p-6 md:sticky md:top-24">
+              <div className="flex items-center justify-between mb-5">
+                <h2
+                  className="text-base font-bold"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  生成结果
+                </h2>
+                {results.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleCopyAll}
+                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--home-tag-bg)',
+                      color: 'var(--home-tag-ink)',
+                    }}
+                  >
+                    {copiedIndex === -1 ? (
+                      <Check className="w-3 h-3" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    <span>{copiedIndex === -1 ? '已复制' : '复制全部'}</span>
+                  </button>
                 )}
               </div>
-            </div>
 
-            {/* 设置区域 */}
-            <div className="md:col-span-2 space-y-6">
-              {/* 模式选择 */}
-              <div className="glass-card p-6">
-                <h2 className="text-base font-semibold text-white mb-4">生成模式</h2>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {modes.map((m) => (
+              {results.length > 0 ? (
+                <div className="space-y-2 max-h-[420px] overflow-y-auto animate-fade-in">
+                  {results.map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                      }}
+                    >
+                      <span
+                        className="text-sm font-mono font-medium truncate flex-1"
+                        style={{ color: 'var(--home-text-primary)' }}
+                      >
+                        {item}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(item, i)}
+                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--home-chip-muted-bg)',
+                          color:
+                            copiedIndex === i
+                              ? 'var(--home-accent-ink)'
+                              : 'var(--home-text-secondary)',
+                        }}
+                      >
+                        {copiedIndex === i ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedIndex === i ? '已复制' : '复制'}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <div className="text-4xl mb-3">🎲</div>
+                  <p
+                    className="text-sm leading-relaxed"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    选择模式并点击生成
+                    <br />
+                    获取随机结果
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 设置区域 */}
+          <div className="md:col-span-2 space-y-5">
+            {/* 模式选择 */}
+            <div className="glass-card p-5 sm:p-6">
+              <h2
+                className="text-base font-bold mb-4"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                生成模式
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {modes.map((m) => {
+                  const active = mode === m.key;
+                  return (
                     <button
                       key={m.key}
+                      type="button"
                       onClick={() => {
                         setMode(m.key);
                         setResults([]);
                       }}
-                      className={`py-3 rounded-xl text-sm font-medium transition-all ${
-                        mode === m.key
-                          ? 'bg-[#fb6400] text-white shadow-lg shadow-orange-500/30'
-                          : 'bg-white/5 text-white/60 hover:bg-white/10'
-                      }`}
+                      className="py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+                      style={
+                        active
+                          ? {
+                              backgroundColor: 'var(--home-btn-primary-bg)',
+                              color: 'var(--home-btn-primary-fg)',
+                            }
+                          : {
+                              backgroundColor: 'var(--home-input-bg)',
+                              border: '1px solid var(--home-border-subtle)',
+                              color: 'var(--home-text-primary)',
+                            }
+                      }
                     >
                       <span className="block text-lg mb-1">{m.icon}</span>
                       {m.label}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* 参数设置 */}
-              <div className="glass-card p-6 animate-slide-up" style={{ animationDelay: '100ms' }}>
-                <h2 className="text-base font-semibold text-white mb-4">参数设置</h2>
+            {/* 参数设置 */}
+            <div
+              className="glass-card p-5 sm:p-6 animate-slide-up"
+              style={{ animationDelay: '60ms' }}
+            >
+              <h2
+                className="text-base font-bold mb-4"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                参数设置
+              </h2>
 
-                {mode === 'number' && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm text-white/60 mb-2">最小值</label>
+              {mode === 'number' && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="rand-min"
+                      className="block text-xs font-medium mb-1.5"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      最小值
+                    </label>
+                    <div
+                      className="site-focus-shell rounded-xl px-3.5 py-2.5"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                      }}
+                    >
                       <input
+                        id="rand-min"
                         type="number"
                         value={minVal}
                         onChange={(e) => setMinVal(e.target.value)}
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm text-white/60 mb-2">最大值</label>
-                      <input
-                        type="number"
-                        value={maxVal}
-                        onChange={(e) => setMaxVal(e.target.value)}
-                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
+                        className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                        style={{ color: 'var(--home-text-primary)' }}
                       />
                     </div>
                   </div>
-                )}
-
-                {mode === 'string' && (
                   <div>
-                    <label className="block text-sm text-white/60 mb-2">字符串长度</label>
+                    <label
+                      htmlFor="rand-max"
+                      className="block text-xs font-medium mb-1.5"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      最大值
+                    </label>
+                    <div
+                      className="site-focus-shell rounded-xl px-3.5 py-2.5"
+                      style={{
+                        backgroundColor: 'var(--home-input-bg)',
+                        border: '1px solid var(--home-border-subtle)',
+                      }}
+                    >
+                      <input
+                        id="rand-max"
+                        type="number"
+                        value={maxVal}
+                        onChange={(e) => setMaxVal(e.target.value)}
+                        className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                        style={{ color: 'var(--home-text-primary)' }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {mode === 'string' && (
+                <div>
+                  <label
+                    htmlFor="rand-str-len"
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    字符串长度
+                  </label>
+                  <div
+                    className="site-focus-shell rounded-xl px-3.5 py-2.5"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
                     <input
+                      id="rand-str-len"
                       type="number"
                       value={strLength}
                       onChange={(e) => setStrLength(e.target.value)}
                       min="1"
                       max="256"
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
+                      className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                      style={{ color: 'var(--home-text-primary)' }}
                     />
-                    <p className="mt-2 text-xs text-white/30">包含大小写字母和数字，长度 1-256</p>
                   </div>
-                )}
-
-                {mode === 'uuid' && (
-                  <p className="text-sm text-white/60">
-                    UUID (通用唯一标识符) 将自动生成标准 v4 格式。
+                  <p
+                    className="mt-2 text-xs"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    包含大小写字母和数字，长度 1-256
                   </p>
-                )}
+                </div>
+              )}
 
-                {mode === 'password' && (
-                  <div>
-                    <label className="block text-sm text-white/60 mb-2">密码长度</label>
+              {mode === 'uuid' && (
+                <p
+                  className="text-sm leading-relaxed"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  UUID (通用唯一标识符) 将自动生成标准 v4 格式。
+                </p>
+              )}
+
+              {mode === 'password' && (
+                <div>
+                  <label
+                    htmlFor="rand-pwd-len"
+                    className="block text-xs font-medium mb-1.5"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    密码长度
+                  </label>
+                  <div
+                    className="site-focus-shell rounded-xl px-3.5 py-2.5"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
                     <input
+                      id="rand-pwd-len"
                       type="number"
                       value={pwdLength}
                       onChange={(e) => setPwdLength(e.target.value)}
                       min="4"
                       max="128"
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
+                      className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                      style={{ color: 'var(--home-text-primary)' }}
                     />
-                    <p className="mt-2 text-xs text-white/30">
-                      包含大小写字母、数字和特殊符号，长度 4-128
-                    </p>
                   </div>
-                )}
-              </div>
+                  <p
+                    className="mt-2 text-xs"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    包含大小写字母、数字和特殊符号，长度 4-128
+                  </p>
+                </div>
+              )}
+            </div>
 
-              {/* 生成数量 */}
-              <div className="glass-card p-6 animate-slide-up" style={{ animationDelay: '200ms' }}>
-                <h2 className="text-base font-semibold text-white mb-4">生成数量</h2>
+            {/* 生成数量 */}
+            <div
+              className="glass-card p-5 sm:p-6 animate-slide-up"
+              style={{ animationDelay: '120ms' }}
+            >
+              <label
+                htmlFor="rand-count"
+                className="block text-base font-bold mb-3"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                生成数量
+              </label>
+              <div
+                className="site-focus-shell rounded-xl px-3.5 py-2.5"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
                 <input
+                  id="rand-count"
                   type="number"
                   value={count}
                   onChange={(e) => setCount(e.target.value)}
                   min="1"
                   max="100"
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all"
+                  className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                  style={{ color: 'var(--home-text-primary)' }}
                 />
-                <p className="mt-2 text-xs text-white/30">一次最多生成 100 个</p>
               </div>
-
-              {/* 生成按钮 */}
-              <button
-                onClick={handleGenerate}
-                className="w-full py-4 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white font-semibold rounded-xl shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all active:scale-[0.98]"
+              <p
+                className="mt-2 text-xs"
+                style={{ color: 'var(--home-text-secondary)' }}
               >
-                生成
-              </button>
+                一次最多生成 100 个
+              </p>
             </div>
+
+            {/* 生成按钮 */}
+            <button
+              type="button"
+              onClick={handleGenerate}
+              className="w-full py-3.5 rounded-xl text-sm font-bold transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-btn-primary-bg)',
+                color: 'var(--home-btn-primary-fg)',
+              }}
+            >
+              生成
+            </button>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

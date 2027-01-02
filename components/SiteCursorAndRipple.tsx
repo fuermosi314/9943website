@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { HomeTheme } from './HomeAtmosphere';
+import { DEFAULT_CURSOR_COLOR, type SiteTheme } from '@/lib/site-prefs';
+import { useSiteTheme } from './SiteThemeProvider';
 
-export const DEFAULT_CURSOR_COLOR = '#5BD49B';
+export { DEFAULT_CURSOR_COLOR };
 
 interface RippleItem {
   id: number;
@@ -12,17 +13,8 @@ interface RippleItem {
   color: string;
 }
 
-interface HomeCursorAndRippleProps {
-  theme: HomeTheme;
-  downgraded: boolean;
-  /** 是否启用自定义指针（false 时彻底恢复系统原生指针） */
-  enabled: boolean;
-  /** 自定义指针 hex 色（默认薄荷浅绿 #5BD49B），4 形态光标与点击水波纹色实时跟随 */
-  cursorColor: string;
-}
-
 const RIPPLE_SKIP_SELECTOR =
-  'input, textarea, select, [contenteditable="true"], [data-home-native-cursor="true"]';
+  'input, textarea, select, canvas, .ReactCrop, .native-cursor, .site-native-cursor, [contenteditable="true"], [data-home-native-cursor="true"], [data-native-cursor="true"], [data-site-native-cursor="true"]';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').trim();
@@ -49,11 +41,10 @@ function relativeLuminance([r, g, b]: [number, number, number]): number {
 }
 
 /**
- * 9943 首页净室原创 2 态圆润修长几何硬件光标套件（viewBox="0 0 24 24"）
- * - 常规箭头（default，26×26，热点 5, 3）：沿 67.5° 严格轴对称（±22.0°），修长苗条比例 1 : 1.43，柔和圆角 + 平滑浅内凹
+ * 9943 全站净室原创 2 态圆润修长几何硬件光标套件（viewBox="0 0 24 24"）
+ * - 常规箭头（default，26×26，热点 5, 3）：沿 67.5° 严格轴对称（±22.0°），修长苗条比例 1 : 1.43
  * - 文本竖杠（text，24×24，热点 12, 12）：纤细柔和现代书签感 I 字竖杠
- * - 开启自定义指针时全站交互元素统一沿用 default 箭头，仅输入/可选文字切至 text；关闭后彻底回退系统原生光标
- * - 双层纯外扩柔和描边：浅色用柔深青灰 #2C4356，深色用清透雾白 #E6F4FA（高对比不隐身）
+ * - 全站透传一期定版指针与水波纹；input/textarea/select、.ReactCrop、canvas 及 .native-cursor 区域保留原生光标与零干扰交互
  */
 const DEFAULT_CURSOR_SIZE = 26;
 const TEXT_CURSOR_SIZE = 24;
@@ -84,22 +75,18 @@ function encodeSvgCursor(
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}") ${hotspotX} ${hotspotY}, ${fallback}`;
 }
 
-export interface HomeCursorSuite {
+export interface SiteCursorSuite {
   defaultCursor: string;
   textCursor: string;
 }
 
-/**
- * 构建 2 态净室原创软萌硬件光标套件（常规箭头 / 纤细文本竖杠）
- */
-export function buildHomeCursorSuite(
+export function buildSiteCursorSuite(
   fillColor: string,
-  theme: HomeTheme
-): HomeCursorSuite {
+  theme: SiteTheme
+): SiteCursorSuite {
   const rgb = hexToRgb(fillColor);
   const lum = relativeLuminance(rgb);
   const isLight = theme === 'light';
-  // 柔和双主题高对比描边：浅色用深青灰 #2C4356（极深填充反白）；深色用清透雾白 #E6F4FA（极浅填充切深蓝灰）
   const stroke = isLight
     ? lum < 0.1
       ? '#F8FAFC'
@@ -110,7 +97,6 @@ export function buildHomeCursorSuite(
   const shadow = isLight ? 'rgba(26,43,60,0.14)' : 'rgba(2,8,16,0.38)';
   const sw = CURSOR_OUTER_STROKE;
 
-  // 1. 常规态：软萌胖圆双脚无尾箭头（双层纯外扩柔和描边，26×26，热点 4, 3）
   const defaultSvg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${DEFAULT_CURSOR_SIZE}" height="${DEFAULT_CURSOR_SIZE}" viewBox="0 0 24 24" fill="none">`,
     `<g transform="translate(0.65 0.85)"><path d="${CLEAN_ROOM_CURSOR_SPEC.defaultPath}" fill="${shadow}" stroke="${shadow}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/></g>`,
@@ -119,7 +105,6 @@ export function buildHomeCursorSuite(
     '</svg>',
   ].join('');
 
-  // 2. 文本输入/选字态：纤细柔和现代书签感 I 字竖杠（24×24，热点 12, 12）
   const textSvg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${TEXT_CURSOR_SIZE}" height="${TEXT_CURSOR_SIZE}" viewBox="0 0 24 24" fill="none">`,
     `<g transform="translate(0.55 0.75)"><path d="${CLEAN_ROOM_CURSOR_SPEC.textPath}" stroke="${shadow}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
@@ -145,14 +130,16 @@ export function buildHomeCursorSuite(
 }
 
 /**
- * 4 形态同主题原生 CSS 硬件光标套件 + 独立点击同心清泉水波纹
+ * 全站原生 CSS 硬件光标套件 + 独立点击同心清泉水波纹（挂载于 app/layout.tsx）
  */
-export default function HomeCursorAndRipple({
-  theme,
-  downgraded,
-  enabled,
-  cursorColor,
-}: HomeCursorAndRippleProps) {
+export default function SiteCursorAndRipple() {
+  const { prefs, prefsHydrated } = useSiteTheme();
+  const {
+    theme,
+    customCursorEnabled: enabled,
+    cursorColor,
+  } = prefs;
+
   const [finePointer, setFinePointer] = useState<boolean>(false);
   const [ripples, setRipples] = useState<RippleItem[]>([]);
   const rippleIdRef = useRef<number>(0);
@@ -176,22 +163,22 @@ export default function HomeCursorAndRipple({
       delete document.body.dataset.homeCursorColor;
     };
 
-    if (!finePointer || !enabled) {
+    if (!prefsHydrated || !finePointer || !enabled) {
       clearAll();
       return undefined;
     }
 
-    const suite = buildHomeCursorSuite(cursorColor, theme);
+    const suite = buildSiteCursorSuite(cursorColor, theme);
     root.style.setProperty('--home-cursor-default', suite.defaultCursor);
     root.style.setProperty('--home-cursor-text', suite.textCursor);
     document.body.dataset.homeCustomCursor = 'true';
     document.body.dataset.homeCursorColor = cursorColor;
 
     return clearAll;
-  }, [finePointer, enabled, cursorColor, theme]);
+  }, [prefsHydrated, finePointer, enabled, cursorColor, theme]);
 
   useEffect(() => {
-    if (!finePointer || !enabled || downgraded) return undefined;
+    if (!prefsHydrated || !finePointer || !enabled) return undefined;
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
@@ -210,7 +197,6 @@ export default function HomeCursorAndRipple({
 
       const target = e.target;
       if (target instanceof Element) {
-        if (!target.closest('.home-scope')) return;
         if (target.closest(RIPPLE_SKIP_SELECTOR)) return;
       }
 
@@ -232,7 +218,7 @@ export default function HomeCursorAndRipple({
     return () => {
       window.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [finePointer, enabled, downgraded]);
+  }, [prefsHydrated, finePointer, enabled]);
 
   if (!finePointer) return null;
 

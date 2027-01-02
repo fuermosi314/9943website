@@ -1,11 +1,12 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useRef } from 'react';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { FileText, Loader2, Scissors, Upload } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import JSZip from 'jszip';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
+import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload, matchAccept } from '@/lib/useFileUpload';
 
 type SplitMode = 'each' | 'range' | 'count';
@@ -175,130 +176,242 @@ export default function PdfSplit() {
   };
 
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="document" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">PDF 拆分</h1>
+    <ToolShell
+      title="PDF 拆分"
+      toolId="pdf-split"
+      category="document"
+      maxWidth="4xl"
+      icon={
+        <Scissors
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        {error && (
+          <div className="mb-4">
+            <ErrorBanner message={error} onDismiss={() => setError('')} />
           </div>
-          <FullscreenButton className="ml-auto" />
+        )}
+
+        {/* Upload Area */}
+        <div
+          className="glass-card p-6 sm:p-8 cursor-pointer transition-all duration-200"
+          style={
+            isDragging
+              ? {
+                  borderColor: 'var(--home-accent)',
+                  backgroundColor: 'var(--home-tag-bg)',
+                }
+              : undefined
+          }
+          onClick={() => fileInputRef.current?.click()}
+          {...dropProps}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+
+          <div className="py-10 sm:py-12 text-center">
+            <div
+              className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center"
+              style={{
+                background: 'var(--home-icon-bg)',
+                border: '1px solid var(--home-icon-border)',
+                color: 'var(--home-accent-ink)',
+              }}
+            >
+              <Upload className="w-7 h-7" strokeWidth={1.8} />
+            </div>
+            <p
+              className="font-semibold mb-1.5"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴
+            </p>
+            <p
+              className="text-sm"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              支持单个 PDF 文件，拆分后打包 ZIP 下载
+            </p>
+          </div>
         </div>
-      </header>
 
-      <main className="max-w-4xl mx-auto px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-              {error}
-              <button onClick={() => setError('')} className="ml-2 underline">关闭</button>
+        {/* File Info */}
+        {file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <div className="flex items-center justify-between mb-4">
+              <span
+                className="text-sm font-semibold"
+                style={{ color: 'var(--home-text-primary)' }}
+              >
+                文件信息
+              </span>
+              <button
+                type="button"
+                onClick={removeFile}
+                className="text-xs font-medium px-3 py-1 rounded-full transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--home-chip-muted-bg)',
+                  color: 'var(--home-text-secondary)',
+                }}
+              >
+                移除文件
+              </button>
             </div>
-          )}
-          {/* Upload Area */}
-          <div
-            className={`glass-card p-8 cursor-pointer transition-all duration-300 ${
-              isDragging ? 'border-[#fb6400] bg-[#fb6400]/10' : 'hover:border-white/20'
-            }`}
-            onClick={() => fileInputRef.current?.click()}
-            {...dropProps}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf"
-              onChange={handleFileChange}
-              className="hidden"
-            />
 
-            <div className="py-12 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                <svg className="w-8 h-8 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
+            <div
+              className="flex items-center p-3.5 rounded-xl"
+              style={{
+                backgroundColor: 'var(--home-input-bg)',
+                border: '1px solid var(--home-border-subtle)',
+              }}
+            >
+              <div
+                className="w-9 h-9 rounded-lg flex items-center justify-center mr-3 shrink-0"
+                style={{
+                  backgroundColor: 'var(--home-tag-bg)',
+                  color: 'var(--home-accent-ink)',
+                }}
+              >
+                <FileText className="w-4 h-4" />
               </div>
-              <p className="text-white/70 font-medium mb-1">点击选择 · 拖拽到此处 · 或按 Ctrl+V 粘贴</p>
-              <p className="text-sm text-white/40">支持单个 PDF 文件</p>
+              <div className="flex-1 min-w-0">
+                <p
+                  className="text-sm font-semibold truncate"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  {fileName}
+                </p>
+                <p
+                  className="text-xs font-mono"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  {formatSize(fileSize)} · {pageCount} 页
+                </p>
+              </div>
             </div>
           </div>
+        )}
 
-          {/* File Info */}
-          {file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-medium text-white/70">文件信息</span>
-                <button
-                  onClick={removeFile}
-                  className="text-sm text-white/50 hover:text-[#fb6400] transition-colors"
-                >
-                  移除文件
-                </button>
-              </div>
+        {/* Split Options */}
+        {file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <h3
+              className="text-sm font-bold mb-4"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              拆分模式
+            </h3>
 
-              <div className="flex items-center p-3 rounded-xl bg-white/5 border border-white/10">
-                <div className="flex items-center flex-1 min-w-0">
-                  <svg className="w-5 h-5 text-[#fb6400] mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white truncate">{fileName}</p>
-                    <p className="text-xs text-white/40">{formatSize(fileSize)} · {pageCount} 页</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Split Options */}
-          {file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <h3 className="text-sm font-medium text-white/70 mb-4">拆分模式</h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-                {([
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+              {(
+                [
                   { key: 'each', label: '按页拆分', desc: '每页一个文件' },
                   { key: 'range', label: '按范围拆分', desc: '自定义页码范围' },
                   { key: 'count', label: '按份数拆分', desc: '指定拆分份数' },
-                ] as const).map((opt) => (
+                ] as const
+              ).map((opt) => {
+                const active = splitMode === opt.key;
+                return (
                   <button
                     key={opt.key}
+                    type="button"
                     onClick={() => setSplitMode(opt.key)}
-                    className={`p-4 rounded-xl border transition-all text-left ${
-                      splitMode === opt.key
-                        ? 'border-[#fb6400] bg-[#fb6400]/10'
-                        : 'border-white/10 bg-white/5 hover:border-white/20'
-                    }`}
+                    className="p-4 rounded-xl transition-all text-left cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--home-tag-bg)',
+                            border: '1.5px solid var(--home-accent)',
+                          }
+                        : {
+                            backgroundColor: 'var(--home-input-bg)',
+                            border: '1px solid var(--home-border-subtle)',
+                          }
+                    }
                   >
-                    <p className="text-sm font-medium text-white">{opt.label}</p>
-                    <p className="text-xs text-white/40 mt-1">{opt.desc}</p>
+                    <p
+                      className="text-sm font-semibold"
+                      style={{
+                        color: active
+                          ? 'var(--home-accent-ink)'
+                          : 'var(--home-text-primary)',
+                      }}
+                    >
+                      {opt.label}
+                    </p>
+                    <p
+                      className="text-xs mt-1"
+                      style={{ color: 'var(--home-text-secondary)' }}
+                    >
+                      {opt.desc}
+                    </p>
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
 
-              {splitMode === 'range' && (
-                <div className="animate-fade-in">
-                  <label className="block text-sm text-white/60 mb-2">
-                    输入页码范围（如 1-3, 5, 7-10）
-                  </label>
+            {splitMode === 'range' && (
+              <div className="animate-fade-in">
+                <label
+                  htmlFor="split-range"
+                  className="block text-sm font-medium mb-2"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  输入页码范围（如 1-3, 5, 7-10）
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-4 py-3"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <input
+                    id="split-range"
                     type="text"
                     value={rangeInput}
                     onChange={(e) => setRangeInput(e.target.value)}
                     placeholder="1-3, 5, 7-10"
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/30 focus:border-[#fb6400] focus:outline-none transition-colors"
+                    className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                    style={{ color: 'var(--home-text-primary)' }}
                   />
-                  <p className="text-xs text-white/40 mt-2">
-                    用逗号分隔，支持单页（如 5）和范围（如 1-3），共 {pageCount} 页
-                  </p>
                 </div>
-              )}
+                <p
+                  className="text-xs mt-2"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  用逗号分隔，支持单页（如 5）和范围（如 1-3），共 {pageCount} 页
+                </p>
+              </div>
+            )}
 
-              {splitMode === 'count' && (
-                <div className="animate-fade-in">
-                  <label className="block text-sm text-white/60 mb-2">
-                    拆分成几份（2 - {pageCount}）
-                  </label>
+            {splitMode === 'count' && (
+              <div className="animate-fade-in">
+                <label
+                  htmlFor="split-count"
+                  className="block text-sm font-medium mb-2"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  拆分成几份（2 - {pageCount}）
+                </label>
+                <div
+                  className="site-focus-shell rounded-xl px-4 py-3"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
                   <input
+                    id="split-count"
                     type="number"
                     min={2}
                     max={pageCount}
@@ -307,60 +420,80 @@ export default function PdfSplit() {
                       const v = parseInt(e.target.value, 10);
                       if (!isNaN(v)) setSplitCount(v);
                     }}
-                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-white/30 focus:border-[#fb6400] focus:outline-none transition-colors"
+                    className="site-focus-inner w-full bg-transparent text-sm font-mono"
+                    style={{ color: 'var(--home-text-primary)' }}
                   />
-                  <p className="text-xs text-white/40 mt-2">
-                    每份约 {pageCount > 0 ? Math.ceil(pageCount / Math.min(splitCount, pageCount)) : 0} 页
-                  </p>
                 </div>
+                <p
+                  className="text-xs mt-2"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  每份约{' '}
+                  {pageCount > 0
+                    ? Math.ceil(pageCount / Math.min(splitCount, pageCount))
+                    : 0}{' '}
+                  页
+                </p>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSplit}
+              disabled={!canSplit() || isSplitting}
+              className="w-full mt-6 py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                backgroundColor: 'var(--home-btn-primary-bg)',
+                color: 'var(--home-btn-primary-fg)',
+              }}
+            >
+              {isSplitting ? (
+                <>
+                  <Loader2 className="animate-spin w-4 h-4" />
+                  <span>拆分中...</span>
+                </>
+              ) : (
+                '拆分并下载'
               )}
+            </button>
+          </div>
+        )}
 
-              <button
-                onClick={handleSplit}
-                disabled={!canSplit() || isSplitting}
-                className={`w-full mt-6 py-3 rounded-xl font-medium transition-all ${
-                  !canSplit()
-                    ? 'bg-white/10 text-white/30 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white hover:shadow-lg hover:shadow-orange-500/30'
-                }`}
-              >
-                {isSplitting ? (
-                  <span className="flex items-center justify-center">
-                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    拆分中...
-                  </span>
-                ) : (
-                  '拆分并下载'
-                )}
-              </button>
-            </div>
-          )}
-
-          {/* Instructions */}
-          {!file && (
-            <div className="mt-6 glass-card p-6 animate-slide-up">
-              <h3 className="text-sm font-medium text-white/70 mb-3">使用说明</h3>
-              <ul className="space-y-2 text-sm text-white/50">
-                <li className="flex items-start">
-                  <span className="text-[#fb6400] mr-2">1.</span>
-                  上传一个 PDF 文件
-                </li>
-                <li className="flex items-start">
-                  <span className="text-[#fb6400] mr-2">2.</span>
-                  选择拆分模式（按页、按范围、按份数）
-                </li>
-                <li className="flex items-start">
-                  <span className="text-[#fb6400] mr-2">3.</span>
-                  点击拆分按钮，自动下载 ZIP 压缩包
-                </li>
-              </ul>
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
+        {/* Instructions */}
+        {!file && (
+          <div className="mt-6 glass-card p-5 sm:p-6 animate-slide-up">
+            <h3
+              className="text-sm font-bold mb-3"
+              style={{ color: 'var(--home-text-primary)' }}
+            >
+              使用说明
+            </h3>
+            <ul
+              className="space-y-2 text-sm"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              <li className="flex items-start gap-2">
+                <span className="font-bold font-mono" style={{ color: 'var(--home-accent-ink)' }}>
+                  1.
+                </span>
+                <span>上传一个 PDF 文件</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="font-bold font-mono" style={{ color: 'var(--home-accent-ink)' }}>
+                  2.
+                </span>
+                <span>选择拆分模式（按页、按范围、按份数）</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="font-bold font-mono" style={{ color: 'var(--home-accent-ink)' }}>
+                  3.
+                </span>
+                <span>点击拆分按钮，自动下载 ZIP 压缩包</span>
+              </li>
+            </ul>
+          </div>
+        )}
+      </div>
+    </ToolShell>
   );
 }

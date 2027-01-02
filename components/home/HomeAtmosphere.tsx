@@ -7,43 +7,18 @@ import {
   type SolarAtmosphereSnapshot,
 } from './homeSolarAtmosphere';
 
+import {
+  SITE_SKIN_META,
+  type SiteSkin,
+  type SiteTheme,
+} from '@/lib/site-prefs';
+
 // Single WebGL2 context lazily loaded on desktop (>=1024px) only; 0 canvas on mobile / power-save / reduced-motion.
 const HomeSoftAurora = dynamic(() => import('./HomeSoftAurora'), { ssr: false });
 
-export type HomeTheme = 'light' | 'dark';
-export type HomeSkin = 'sky-blue' | 'forest-sage';
-
-export const HOME_SKIN_META: Record<
-  HomeSkin,
-  {
-    name: string;
-    lightLabel: string;
-    darkLabel: string;
-    lightFullName: string;
-    darkFullName: string;
-    swatchLight: string;
-    swatchDark: string;
-  }
-> = {
-  'sky-blue': {
-    name: '晴空天蓝',
-    lightLabel: '晴空',
-    darkLabel: '星夜',
-    lightFullName: '晴空天蓝',
-    darkFullName: '深海星夜',
-    swatchLight: 'linear-gradient(135deg, #EDF6FC 0%, #9AD4F5 55%, #3B96EA 100%)',
-    swatchDark: 'linear-gradient(135deg, #0F1B29 0%, #1F3B5C 55%, #5EB4FA 100%)',
-  },
-  'forest-sage': {
-    name: '森氧雾青',
-    lightLabel: '森氧',
-    darkLabel: '松夜',
-    lightFullName: '森氧雾青',
-    darkFullName: '深松针青夜色',
-    swatchLight: 'linear-gradient(135deg, #EEF3EE 0%, #A8C8C4 55%, #6E937C 100%)',
-    swatchDark: 'linear-gradient(135deg, #14201C 0%, #274239 55%, #8FB8A8 100%)',
-  },
-};
+export type HomeTheme = SiteTheme;
+export type HomeSkin = SiteSkin;
+export const HOME_SKIN_META = SITE_SKIN_META;
 
 const AURORA_PALETTE: Record<
   HomeSkin,
@@ -131,7 +106,7 @@ const AURORA_PALETTE: Record<
 interface HomeAtmosphereProps {
   theme: HomeTheme;
   skin: HomeSkin;
-  downgraded: boolean;
+  downgraded?: boolean;
   hydrated: boolean;
   solarSnapshot?: SolarAtmosphereSnapshot | null;
 }
@@ -139,7 +114,7 @@ interface HomeAtmosphereProps {
 export default function HomeAtmosphere({
   theme,
   skin,
-  downgraded,
+  downgraded = false,
   hydrated,
   solarSnapshot = null,
 }: HomeAtmosphereProps) {

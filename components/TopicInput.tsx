@@ -8,18 +8,20 @@ interface Props {
 export default function TopicInput({ value, onChange }: Props) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-300 mb-2">
+      <label className="block text-sm font-medium text-[var(--home-text-secondary)] mb-2">
         输入主题
       </label>
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="例：早起、减肥、副业、AI工具推荐…"
-        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all text-lg"
-        maxLength={50}
-      />
-      <p className="mt-1 text-xs text-gray-500 text-right">{value.length}/50</p>
+      <div className="site-focus-shell rounded-xl bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="例：早起、减肥、副业、AI工具推荐…"
+          className="site-focus-inner w-full px-4 py-3 bg-transparent rounded-xl text-[var(--home-text-primary)] placeholder:text-[var(--home-text-secondary)]/70 text-base sm:text-lg"
+          maxLength={50}
+        />
+      </div>
+      <p className="mt-1 text-xs text-[var(--home-text-secondary)] text-right">{value.length}/50</p>
     </div>
   );
 }

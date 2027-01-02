@@ -8,7 +8,6 @@ import {
   Box,
   Braces,
   Brain,
-  Brush,
   Calculator,
   ChefHat,
   Clapperboard,
@@ -36,7 +35,6 @@ import {
   KeyRound,
   Layers,
   Maximize2,
-  MessageSquare,
   Monitor,
   NotebookPen,
   Package,
@@ -92,8 +90,6 @@ const TOOL_ICON_MAP: Record<string, LucideIcon> = {
   steampp: Wrench,
   uuremote: Monitor,
   tbtool: Cpu,
-  'desktop-cleaner': Brush,
-  'smart-danmu': MessageSquare,
   'online-compiler': Terminal,
   excalidraw: PenTool,
   carbon: Code2,
@@ -116,7 +112,6 @@ const TOOL_ICON_MAP: Record<string, LucideIcon> = {
   cook: ChefHat,
   runoob: BookOpen,
   'human-benchmark': Brain,
-  'valorant-sens': Target,
   steamshare: Store,
 };
 
@@ -127,7 +122,6 @@ const CATEGORY_FALLBACK_ICON: Record<string, LucideIcon> = {
   life: Sparkles,
   entertainment: Gamepad2,
   website: Globe,
-  software: Cpu,
 };
 
 export function getHomeToolLucideIcon(tool: Tool): LucideIcon {

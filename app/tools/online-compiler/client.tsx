@@ -1,8 +1,8 @@
 'use client';
-import { useToolHistory } from '@/lib/useToolHistory';
 
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { ArrowUpRight, Terminal } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import { useToolHistory } from '@/lib/useToolHistory';
 
 interface CompilerSite {
   name: string;
@@ -214,66 +214,92 @@ const compilers: LanguageGroup[] = [
 
 export default function OnlineCompilerPage() {
   useToolHistory('online-compiler');
+
   return (
-    <div className="min-h-screen relative z-10">
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="dev" />
-          <div className="flex items-center space-x-3">
-            <img src="/logo.png" alt="9943" className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30" />
-            <h1 className="text-lg font-semibold text-white">在线编译器</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
+    <ToolShell
+      title="在线编译器"
+      toolId="online-compiler"
+      category="dev"
+      maxWidth="2xl"
+      icon={
+        <Terminal
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        <div className="text-center mb-7">
+          <h2
+            className="text-2xl font-bold mb-1.5"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            在线编译器导航
+          </h2>
+          <p
+            className="text-sm"
+            style={{ color: 'var(--home-text-secondary)' }}
+          >
+            收录各大语言的在线编译运行工具，点击直达新标签页运行
+          </p>
         </div>
-      </header>
 
-      <main className="max-w-2xl mx-auto px-6 pt-24 pb-16">
-        <div className="text-center mb-8 animate-fade-in">
-          <div className="text-4xl mb-3">💻</div>
-          <h2 className="text-2xl font-bold text-white mb-2">在线编译器导航</h2>
-          <p className="text-white/40 text-sm">收录各大语言的在线编译运行工具，点击直达</p>
-        </div>
-
-        <div className="space-y-6">
+        <div className="space-y-5">
           {compilers.map((group, gi) => (
-            <div
+            <section
               key={group.language}
               className="glass-card p-5 animate-slide-up"
-              style={{ animationDelay: `${gi * 50}ms` }}
+              style={{ animationDelay: `${gi * 40}ms` }}
             >
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-2 mb-3.5">
                 <span className="text-xl">{group.icon}</span>
-                <h3 className="text-white font-semibold">{group.language}</h3>
+                <h3
+                  className="font-bold text-base"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  {group.language}
+                </h3>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {group.sites.map((site) => (
                   <a
                     key={site.name}
                     href={site.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-3 p-3 bg-white/5 rounded-xl hover:bg-white/10 hover:border-[#fb6400]/20 border border-transparent transition-all group"
+                    className="flex items-center gap-3 p-3 rounded-xl transition-all group"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
                   >
                     <span className="text-lg shrink-0">{site.icon}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-white font-medium">{site.name}</p>
-                      <p className="text-xs text-white/30 truncate">{site.desc}</p>
+                      <p
+                        className="text-sm font-semibold"
+                        style={{ color: 'var(--home-text-primary)' }}
+                      >
+                        {site.name}
+                      </p>
+                      <p
+                        className="text-xs truncate mt-0.5"
+                        style={{ color: 'var(--home-text-secondary)' }}
+                      >
+                        {site.desc}
+                      </p>
                     </div>
-                    <svg
-                      className="w-4 h-4 text-white/20 group-hover:text-[#fb6400] transition-colors shrink-0"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                    </svg>
+                    <ArrowUpRight
+                      className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      style={{ color: 'var(--home-accent-ink)' }}
+                    />
                   </a>
                 ))}
               </div>
-            </div>
+            </section>
           ))}
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }

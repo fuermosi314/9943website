@@ -10,18 +10,19 @@ interface Props {
 export default function PlatformSelector({ value, onChange }: Props) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-300 mb-2">
+      <label className="block text-sm font-medium text-[var(--home-text-secondary)] mb-2">
         选择平台
       </label>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
         {PLATFORMS.map((p) => (
           <button
+            type="button"
             key={p.value}
             onClick={() => onChange(p.value)}
-            className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl border transition-all ${
+            className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl border transition-all cursor-pointer ${
               value === p.value
-                ? 'bg-purple-500/20 border-purple-500 text-white shadow-lg shadow-purple-500/10'
-                : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10 hover:text-gray-200'
+                ? 'bg-[var(--home-tag-bg)] border-[var(--home-accent)] text-[var(--home-accent-ink)] shadow-sm'
+                : 'bg-[var(--home-chip-muted-bg)] border-[var(--home-border-subtle)] text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] hover:border-[var(--home-border-strong)]'
             }`}
           >
             <span className="text-2xl">{p.icon}</span>

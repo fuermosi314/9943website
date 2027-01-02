@@ -10,7 +10,6 @@ import {
   Clock,
   Command,
   Compass,
-  Cpu,
   FileText,
   Gamepad2,
   Globe,
@@ -34,24 +33,24 @@ import {
   getToolFavorites,
   getToolHistory,
   setToolFavorites,
+  TOOL_FAVORITES_EVENT,
 } from '@/lib/storage';
+import { useSiteTheme } from '@/components/SiteThemeProvider';
+import TechTitle from '@/components/TechTitle';
+import {
+  dispatchCardExpand,
+  type CardExpandOriginRect,
+} from '@/components/CardTransitionOverlay';
 import HomeAtmosphere, {
   HOME_SKIN_META,
-  type HomeSkin,
-  type HomeTheme,
 } from './HomeAtmosphere';
 import HomeBrandBadge from './HomeBrandBadge';
 import HomeCommandModal from './HomeCommandModal';
-import HomeCursorAndRipple, { DEFAULT_CURSOR_COLOR } from './HomeCursorAndRipple';
-import HomeGlassAssistant from './HomeGlassAssistant';
 import HomeMobileDock from './HomeMobileDock';
 import HomeSettingsPanel, {
-  DEFAULT_HOME_PREFS,
-  HOME_PREFS_STORAGE_KEY,
   type HomePreferences,
 } from './HomeSettingsPanel';
 import HomeThemeToggle from './HomeThemeToggle';
-import HomeTechTitle from './HomeTechTitle';
 import HomeToolCard from './HomeToolCard';
 import { searchHomeTools } from './homeSearch';
 import {
@@ -89,7 +88,6 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   life: Compass,
   entertainment: Gamepad2,
   website: Globe,
-  software: Cpu,
 };
 
 const SHORT_CATEGORY_LABEL: Record<string, string> = {
@@ -102,7 +100,6 @@ const SHORT_CATEGORY_LABEL: Record<string, string> = {
   life: '生活',
   entertainment: '娱乐',
   website: '网站',
-  software: '软件',
 };
 
 const FULL_CATEGORY_LABEL: Record<string, string> = {
@@ -115,7 +112,6 @@ const FULL_CATEGORY_LABEL: Record<string, string> = {
   life: '生活工具',
   entertainment: '娱乐工具',
   website: '网站工具',
-  software: '软件工具',
 };
 
 const ORDERED_CATEGORY_IDS = [
@@ -126,7 +122,6 @@ const ORDERED_CATEGORY_IDS = [
   'life',
   'entertainment',
   'website',
-  'software',
   'favorites',
   'history',
 ];
@@ -156,42 +151,17 @@ function getCurrentScrollY(): number {
   return window.scrollY;
 }
 
-function loadSavedPrefs(): HomePreferences {
-  if (typeof window === 'undefined') return DEFAULT_HOME_PREFS;
-  try {
-    const raw = window.localStorage.getItem(HOME_PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_HOME_PREFS;
-    const parsed = JSON.parse(raw) as Partial<HomePreferences>;
-    const skin: HomeSkin =
-      parsed.skin === 'forest-sage' ? 'forest-sage' : 'sky-blue';
-    const theme: HomeTheme = parsed.theme === 'dark' ? 'dark' : 'light';
-    const customCursorEnabled =
-      typeof parsed.customCursorEnabled === 'boolean'
-        ? parsed.customCursorEnabled
-        : true;
-    const cursorColor =
-      typeof parsed.cursorColor === 'string' &&
-      /^#[0-9a-fA-F]{6}$/.test(parsed.cursorColor)
-        ? parsed.cursorColor.toUpperCase()
-        : DEFAULT_CURSOR_COLOR;
-    const forceCssDowngrade =
-      typeof parsed.forceCssDowngrade === 'boolean'
-        ? parsed.forceCssDowngrade
-        : false;
-    return {
-      skin,
-      theme,
-      customCursorEnabled,
-      cursorColor,
-      forceCssDowngrade,
-    };
-  } catch {
-    return DEFAULT_HOME_PREFS;
-  }
-}
-
-function buildToolTargetUrl(tool: Tool, activeCategory: string): string {
+function buildToolTargetUrl(
+  tool: Tool,
+  activeCategory: string,
+  isSearching = false
+): string {
   const baseUrl = tool.path;
+  if (baseUrl.startsWith('http')) return baseUrl;
+  if (isSearching) {
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    return `${baseUrl}${sep}from=search`;
+  }
   if (activeCategory === 'favorites' || activeCategory === 'history') {
     const sep = baseUrl.includes('?') ? '&' : '?';
     return `${baseUrl}${sep}from=${activeCategory}`;
@@ -204,8 +174,15 @@ export default function HomeShowcase() {
   const searchParams = useSearchParams();
   const initialUrlCat = searchParams.get('category');
 
-  const [prefs, setPrefs] = useState<HomePreferences>(DEFAULT_HOME_PREFS);
-  const [prefsHydrated, setPrefsHydrated] = useState<boolean>(false);
+  const {
+    prefs,
+    prefsHydrated,
+    updatePrefs: updateSitePrefs,
+    toggleTheme: toggleSiteTheme,
+    assistantOpen,
+    setAssistantOpen,
+    registerToolSelectHandler,
+  } = useSiteTheme();
   const prefsRef = useRef<HomePreferences>(prefs);
   prefsRef.current = prefs;
 
@@ -220,7 +197,6 @@ export default function HomeShowcase() {
   const [railExpanded, setRailExpanded] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [settingsAnchor, setSettingsAnchor] = useState<'rail' | 'ribbon' | 'mobile'>('rail');
-  const [assistantOpen, setAssistantOpen] = useState<boolean>(false);
   const [topSafeBoundary, setTopSafeBoundary] = useState<number>(96);
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(true);
 
@@ -284,18 +260,8 @@ export default function HomeShowcase() {
     };
   }, []);
 
-  // Hydrate persisted preferences, favorites/history, solar snapshot, root home scope & return state
+  // Hydrate favorites/history, solar snapshot & return state
   useEffect(() => {
-    const loaded = loadSavedPrefs();
-    setPrefs(loaded);
-    setPrefsHydrated(true);
-
-    // Sync html scope & theme immediately on client mount; clean up on unmount when leaving '/'
-    const rootEl = document.documentElement;
-    rootEl.dataset.homeActive = 'true';
-    rootEl.dataset.homeSkin = loaded.skin;
-    rootEl.dataset.homeTheme = loaded.theme;
-
     refreshStorageData();
     setSolarSnapshot(computeSolarAtmosphere());
 
@@ -305,8 +271,36 @@ export default function HomeShowcase() {
       setFavSortHintSeen(true);
     }
 
-    // Restore return state from sessionStorage respecting URL ?category= & 30min TTL
+    // Restore return state from sessionStorage respecting URL ?category= / ?from=search & 30min TTL
     let clearReturnTimer: ReturnType<typeof setTimeout> | null = null;
+    const urlParamsOnMount = new URLSearchParams(window.location.search);
+    const urlFromOnMount = urlParamsOnMount.get('from');
+    const isExplicitSearchReturn = urlFromOnMount === 'search';
+
+    const cleanSearchReturnQueryParam = (restoreCat?: string) => {
+      try {
+        const url = new URL(window.location.href);
+        let changed = false;
+        if (url.searchParams.has('from')) {
+          url.searchParams.delete('from');
+          changed = true;
+        }
+        if (restoreCat && restoreCat !== 'all' && !url.searchParams.has('category')) {
+          url.searchParams.set('category', restoreCat);
+          changed = true;
+        }
+        if (changed) {
+          window.history.replaceState(
+            null,
+            '',
+            `${url.pathname}${url.search}${url.hash}`
+          );
+        }
+      } catch {
+        // ignore history error
+      }
+    };
+
     try {
       const rawReturn = window.sessionStorage.getItem(RETURN_STATE_KEY);
       if (rawReturn) {
@@ -319,8 +313,9 @@ export default function HomeShowcase() {
 
         if (!isFresh) {
           window.sessionStorage.removeItem(RETURN_STATE_KEY);
+          if (isExplicitSearchReturn) cleanSearchReturnQueryParam();
         } else {
-          const urlCatRaw = new URLSearchParams(window.location.search).get('category');
+          const urlCatRaw = urlParamsOnMount.get('category');
           const urlCat =
             urlCatRaw && VALID_CATEGORY_SET.has(urlCatRaw) ? urlCatRaw : null;
           const savedCat =
@@ -332,35 +327,34 @@ export default function HomeShowcase() {
           const hasSearchReturn = savedQuery.length > 0;
           const isSearchReturnLoop =
             hasSearchReturn &&
-            (!urlCat || urlCat === savedCat || urlCat === parsed.toolCategory);
+            (isExplicitSearchReturn ||
+              !urlCat ||
+              urlCat === savedCat ||
+              urlCat === parsed.toolCategory);
 
-          const shouldApply = !urlCat || urlCat === savedCat || isSearchReturnLoop;
+          const shouldApply =
+            isExplicitSearchReturn || !urlCat || urlCat === savedCat || isSearchReturnLoop;
 
           if (shouldApply) {
             if (!urlCat) {
               setActiveCategory(savedCat);
-              if (savedCat !== 'all') {
-                try {
-                  const url = new URL(window.location.href);
-                  url.searchParams.set('category', savedCat);
-                  window.history.replaceState(
-                    null,
-                    '',
-                    `${url.pathname}${url.search}${url.hash}`
-                  );
-                } catch {
-                  // ignore history error
-                }
-              }
+              cleanSearchReturnQueryParam(savedCat);
             } else if (isSearchReturnLoop && urlCat !== savedCat) {
               setActiveCategory(savedCat);
               preSearchStateRef.current = {
                 category: savedCat,
                 scrollY: typeof parsed.scrollY === 'number' ? parsed.scrollY : 0,
               };
+              if (isExplicitSearchReturn) cleanSearchReturnQueryParam();
+            } else if (isExplicitSearchReturn) {
+              cleanSearchReturnQueryParam();
             }
 
             if (hasSearchReturn) {
+              preSearchStateRef.current = {
+                category: savedCat,
+                scrollY: typeof parsed.scrollY === 'number' ? parsed.scrollY : 0,
+              };
               setSearchQuery(parsed.searchQuery as string);
             }
 
@@ -386,6 +380,8 @@ export default function HomeShowcase() {
             window.sessionStorage.removeItem(RETURN_STATE_KEY);
           }
         }
+      } else if (isExplicitSearchReturn) {
+        cleanSearchReturnQueryParam();
       }
     } catch {
       try {
@@ -393,6 +389,7 @@ export default function HomeShowcase() {
       } catch {
         // ignore
       }
+      if (isExplicitSearchReturn) cleanSearchReturnQueryParam();
     }
 
     const onVisibilityOrFocus = () => {
@@ -400,15 +397,22 @@ export default function HomeShowcase() {
         refreshStorageData();
       }
     };
+    const onFavoritesSync = () => refreshStorageData();
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key === '9943-tool-favorites' || e.key === '9943-tool-history') {
+        refreshStorageData();
+      }
+    };
     window.addEventListener('focus', onVisibilityOrFocus);
     document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener(TOOL_FAVORITES_EVENT, onFavoritesSync);
+    window.addEventListener('storage', onStorageSync);
     return () => {
       if (clearReturnTimer) clearTimeout(clearReturnTimer);
       window.removeEventListener('focus', onVisibilityOrFocus);
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
-      delete document.documentElement.dataset.homeActive;
-      delete document.documentElement.dataset.homeSkin;
-      delete document.documentElement.dataset.homeTheme;
+      window.removeEventListener(TOOL_FAVORITES_EVENT, onFavoritesSync);
+      window.removeEventListener('storage', onStorageSync);
     };
   }, [refreshStorageData]);
 
@@ -419,19 +423,6 @@ export default function HomeShowcase() {
       setActiveCategory(paramCat);
     }
   }, [searchParams]);
-
-  // Persist preferences & keep html[data-home-*] synced after hydration
-  useEffect(() => {
-    if (!prefsHydrated) return;
-    document.documentElement.dataset.homeActive = 'true';
-    document.documentElement.dataset.homeSkin = prefs.skin;
-    document.documentElement.dataset.homeTheme = prefs.theme;
-    try {
-      window.localStorage.setItem(HOME_PREFS_STORAGE_KEY, JSON.stringify(prefs));
-    } catch {
-      // ignore storage quota / privacy mode errors
-    }
-  }, [prefs, prefsHydrated]);
 
   // Interruptible mist-dissolve safety listeners
   const resetMistTransition = useCallback(() => {
@@ -776,36 +767,25 @@ export default function HomeShowcase() {
     [markSortHintSeen]
   );
 
-  // ===== Preferences & Theme (side-effects kept strictly outside setState updaters) =====
+  // ===== Preferences & Theme (delegated to SiteThemeProvider) =====
   const updatePrefs = useCallback(
     (patch: Partial<HomePreferences>) => {
       const prev = prefsRef.current;
-      const next = { ...prev, ...patch };
-      prefsRef.current = next;
-      setPrefs(next);
+      updateSitePrefs(patch);
 
       if (patch.skin && patch.skin !== prev.skin) {
         const meta = HOME_SKIN_META[patch.skin];
         triggerToast(`已切换皮肤 · ${meta.name}`);
       } else if (
-        typeof patch.forceCssDowngrade === 'boolean' &&
-        patch.forceCssDowngrade !== prev.forceCssDowngrade
-      ) {
-        triggerToast(
-          patch.forceCssDowngrade
-            ? '已开启省电 / 简洁背景模式'
-            : '已恢复柔和动态极光背景'
-        );
-      } else if (
         typeof patch.customCursorEnabled === 'boolean' &&
         patch.customCursorEnabled !== prev.customCursorEnabled
       ) {
         triggerToast(
-          patch.customCursorEnabled ? '已启用自定义矢量指针' : '已切换为系统原生指针'
+          patch.customCursorEnabled ? '已启用自定义指针' : '已切换为系统原生指针'
         );
       }
     },
-    [triggerToast]
+    [triggerToast, updateSitePrefs]
   );
 
   const orderedCategories = useMemo(() => {
@@ -845,17 +825,14 @@ export default function HomeShowcase() {
 
   const handleToggleTheme = useCallback(() => {
     const prev = prefsRef.current;
-    const nextTheme: HomeTheme = prev.theme === 'light' ? 'dark' : 'light';
-    const next = { ...prev, theme: nextTheme };
-    prefsRef.current = next;
-    setPrefs(next);
+    const nextTheme = toggleSiteTheme();
     const meta = HOME_SKIN_META[prev.skin];
     triggerToast(
       nextTheme === 'light'
         ? `${meta.lightFullName} · 浅色`
         : `${meta.darkFullName} · 深色`
     );
-  }, [triggerToast]);
+  }, [triggerToast, toggleSiteTheme]);
 
   const handleCardFavorite = useCallback(
     (toolId: string) => {
@@ -877,18 +854,22 @@ export default function HomeShowcase() {
     [triggerToast]
   );
 
-  // Interruptible Mist-Dissolve Navigation + Return State Persistence + ?from= Contract
+  // FLIP Fullscreen Card Expansion / Interruptible Mist-Dissolve Navigation + Return State Persistence + ?from= Contract
   const handleCardSelect = useCallback(
-    (tool: Tool, opts?: { openInNewTab?: boolean }) => {
+    (
+      tool: Tool,
+      opts?: { openInNewTab?: boolean; originRect?: CardExpandOriginRect }
+    ) => {
       addToolHistory(tool.id);
       setHistoryIds(sanitizeToolIds(getToolHistory().map((r) => r.toolId)));
 
-      const targetUrl = buildToolTargetUrl(tool, activeCategory);
-      const isExternalSite = Boolean(tool.externalUrl) || tool.path.startsWith('http');
+      const isSearching = searchQueryRef.current.trim().length > 0;
+      const targetUrl = buildToolTargetUrl(tool, activeCategory, isSearching);
+      const isDirectExternal = tool.path.startsWith('http');
       const openInNewTab = Boolean(opts?.openInNewTab);
 
-      // P1-2: Strictly do NOT write return state for external site tools or new-tab opens
-      if (!isExternalSite && !openInNewTab) {
+      // Persist return state for all internal routes (including /tools/site/[slug]), skip direct external links & new tabs
+      if (!isDirectExternal && !openInNewTab) {
         try {
           const payload: HomeReturnState = {
             category: activeCategory,
@@ -914,12 +895,24 @@ export default function HomeShowcase() {
 
       const reduced =
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      if (reduced || prefsRef.current.forceCssDowngrade) {
+      if (reduced) {
         router.push(targetUrl);
         return;
       }
 
-      // Interruptible 195ms glass mist dissolve with double-click guard and failsafe reset
+      // Scheme A: Global FLIP frosted-glass card expansion to fullscreen when clicked from a card
+      if (opts?.originRect && opts.originRect.width > 0 && opts.originRect.height > 0) {
+        resetMistTransition();
+        dispatchCardExpand({
+          rect: opts.originRect,
+          title: tool.name,
+          targetUrl,
+          toolId: tool.id,
+        });
+        return;
+      }
+
+      // Fallback for non-card launches (e.g. Ctrl+K command modal / AI assistant recommendation)
       resetMistTransition();
       setMistTransitioning(true);
       mistTimerRef.current = setTimeout(() => {
@@ -932,6 +925,12 @@ export default function HomeShowcase() {
     },
     [activeCategory, router, resetMistTransition]
   );
+
+  // Register homepage tool-selection handler for global SiteGlassAssistant recommendation cards
+  useEffect(() => {
+    registerToolSelectHandler((tool) => handleCardSelect(tool));
+    return () => registerToolSelectHandler(null);
+  }, [registerToolSelectHandler, handleCardSelect]);
 
   // Search ↔ Category strict state consistency
   const syncCategoryToUrl = useCallback((catId: string) => {
@@ -1013,13 +1012,9 @@ export default function HomeShowcase() {
     ? `搜索「${searchQuery.trim()}」`
     : FULL_CATEGORY_LABEL[activeCategory] ?? '全部工具';
 
-  const navSpring = prefs.forceCssDowngrade
-    ? { duration: 0.14 }
-    : { type: 'spring' as const, stiffness: 420, damping: 32 };
+  const navSpring = { type: 'spring' as const, stiffness: 420, damping: 32 };
 
-  const hoverSpring = prefs.forceCssDowngrade
-    ? { duration: 0.12 }
-    : { type: 'spring' as const, stiffness: 460, damping: 34 };
+  const hoverSpring = { type: 'spring' as const, stiffness: 460, damping: 34 };
 
   const showOneTimeSortHint =
     isFavoritesView && favoriteIds.length > 0 && !favSortHintSeen && !favoritesEditMode;
@@ -1037,17 +1032,9 @@ export default function HomeShowcase() {
         <HomeAtmosphere
           theme={prefs.theme}
           skin={prefs.skin}
-          downgraded={prefs.forceCssDowngrade}
+          downgraded={false}
           hydrated={prefsHydrated}
           solarSnapshot={solarSnapshot}
-        />
-
-        {/* Desktop Rounded Narrow Native Hardware Cursor + Synced-Color Concentric Spring-Water Click Ripples */}
-        <HomeCursorAndRipple
-          theme={prefs.theme}
-          downgraded={prefs.forceCssDowngrade}
-          enabled={prefs.customCursorEnabled}
-          cursorColor={prefs.cursorColor}
         />
 
         {/* Interruptible Mist-Dissolve Navigation Veil */}
@@ -1487,7 +1474,12 @@ export default function HomeShowcase() {
 
           {/* Desktop & General Spatial Header */}
           <section className="flex flex-wrap items-end justify-between gap-3 mt-1 lg:mt-0 mb-4 lg:mb-6">
-            <HomeTechTitle downgraded={prefs.forceCssDowngrade} />
+            <TechTitle
+              text="9943"
+              subtitle="小工具大全"
+              variant="hero"
+              downgraded={false}
+            />
 
             <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-between lg:justify-end">
               <div className="flex items-center gap-2">
@@ -1744,9 +1736,9 @@ export default function HomeShowcase() {
                 <HomeToolCard
                   key={tool.id}
                   tool={tool}
-                  targetUrl={buildToolTargetUrl(tool, activeCategory)}
+                  targetUrl={buildToolTargetUrl(tool, activeCategory, searchActive)}
                   theme={prefs.theme}
-                  downgraded={prefs.forceCssDowngrade}
+                  downgraded={false}
                   isDesktopViewport={isDesktopViewport}
                   isFavorite={favoriteIds.includes(tool.id)}
                   isFavoritesView={isFavoritesView}
@@ -1863,17 +1855,10 @@ export default function HomeShowcase() {
           onClose={() => setSettingsOpen(false)}
         />
 
-        {/* Desktop Bottom-Right Frosted Glass Assistant / Mobile Half-Screen Sheet (Real /api/chat SSE) */}
-        <HomeGlassAssistant
-          open={assistantOpen}
-          onOpenChange={setAssistantOpen}
-          onSelectTool={handleCardSelect}
-        />
-
         {/* Dual-Theme Ctrl+K Command Spotlight */}
         <HomeCommandModal
           open={commandOpen}
-          downgraded={prefs.forceCssDowngrade}
+          downgraded={false}
           onClose={() => setCommandOpen(false)}
           onSelectTool={handleCardSelect}
           onApplySearchQuery={handleSearchChange}

@@ -7,8 +7,9 @@ import { markdownToPdf, htmlToPdf, getTurndown } from '@/lib/md2pdf';
 import { EMBED_CSS, buildFullHtml } from '@/lib/html-export';
 import { htmlToImagePdf } from '@/lib/html-to-image-pdf';
 import { printHtmlToPdf } from '@/lib/print-pdf';
-import BackButton from '@/components/BackButton';
-import FullscreenButton from '@/components/FullscreenButton';
+import { FileCode2 } from 'lucide-react';
+import ToolShell from '@/components/ToolShell';
+import ErrorBanner from '@/components/ErrorBanner';
 import { useToolHistory } from '@/lib/useToolHistory';
 import { useFileUpload } from '@/lib/useFileUpload';
 import PdfToMdContent from './pdf-to-md';
@@ -43,63 +44,72 @@ export default function MdToHtml() {
   const [toolTab, setToolTab] = useState<ToolTab>('md-to-html');
 
   return (
-    <div className="min-h-screen relative z-10">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/40 backdrop-blur-xl safe-area-top border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-6 py-3 flex items-center">
-          <BackButton category="document" />
-          <div className="flex items-center space-x-3">
-            <img
-              src="/logo.png"
-              alt="9943"
-              className="w-8 h-8 rounded-lg shadow-lg shadow-orange-500/30"
-            />
-            <h1 className="text-lg font-semibold text-white">Markdown 转 HTML/PDF</h1>
-          </div>
-          <FullscreenButton className="ml-auto" />
-        </div>
-      </header>
+    <ToolShell
+      title="Markdown 转 HTML/PDF"
+      toolId="md-to-html"
+      category="document"
+      maxWidth="6xl"
+      icon={
+        <FileCode2
+          className="w-4 h-4"
+          style={{ color: 'var(--home-accent-ink)' }}
+          strokeWidth={2.1}
+        />
+      }
+    >
+      <div className="animate-fade-in">
+        <p
+          className="text-sm mb-4"
+          style={{ color: 'var(--home-text-secondary)' }}
+        >
+          {toolTab === 'md-to-html' &&
+            '将 Markdown 转换为 HTML 或 PDF，支持实时预览、复制代码和下载文件'}
+          {toolTab === 'html-to-pdf' &&
+            '将 HTML 转换为 PDF 或 Markdown，支持直接下载和批量转换'}
+          {toolTab === 'pdf-to-md' &&
+            '将 PDF 文件转换为 Markdown 或 HTML，支持 AI 增强还原结构'}
+        </p>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-16">
-        <div className="animate-fade-in">
-          <p className="text-white/50 text-sm mb-4">
-            {toolTab === 'md-to-html' &&
-              '将 Markdown 转换为 HTML 或 PDF，支持实时预览、复制代码和下载文件'}
-            {toolTab === 'html-to-pdf' &&
-              '将 HTML 转换为 PDF 或 Markdown，支持直接下载和批量转换'}
-            {toolTab === 'pdf-to-md' &&
-              '将 PDF 文件转换为 Markdown 或 HTML，支持 AI 增强还原结构'}
-          </p>
-
-          <div className="flex gap-4">
-            {/* ─── Sidebar ─── */}
-            <aside className="w-52 flex-shrink-0 space-y-1">
-              {tools.map((t) => (
+        <div className="flex flex-col lg:flex-row gap-4">
+          {/* ─── Sidebar / Top Tab Bar on Mobile ─── */}
+          <aside className="w-full lg:w-52 flex lg:flex-col gap-2 lg:gap-1.5 overflow-x-auto lg:overflow-visible scrollbar-hide shrink-0">
+            {tools.map((t) => {
+              const active = toolTab === t.id;
+              return (
                 <button
                   key={t.id}
+                  type="button"
                   onClick={() => setToolTab(t.id)}
-                  className={`w-full py-3 px-4 rounded-xl text-sm font-medium text-left transition-all ${
-                    toolTab === t.id
-                      ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-                      : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-                  }`}
+                  className="lg:w-full py-2.5 lg:py-3 px-4 rounded-xl text-sm font-semibold text-left whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--home-btn-primary-bg)',
+                          color: 'var(--home-btn-primary-fg)',
+                        }
+                      : {
+                          background: 'var(--home-card-bg)',
+                          border: '1px solid var(--home-border-subtle)',
+                          color: 'var(--home-text-primary)',
+                        }
+                  }
                 >
                   <span className="mr-2">{t.icon}</span>
                   {t.label}
                 </button>
-              ))}
-            </aside>
+              );
+            })}
+          </aside>
 
-            {/* ─── Content ─── */}
-            <div className="flex-1 min-w-0 space-y-4">
-              {toolTab === 'md-to-html' && <MdToHtmlContent />}
-              {toolTab === 'html-to-pdf' && <HtmlToPdfContent />}
-              {toolTab === 'pdf-to-md' && <PdfToMdContent />}
-            </div>
+          {/* ─── Content ─── */}
+          <div className="flex-1 min-w-0 space-y-4">
+            {toolTab === 'md-to-html' && <MdToHtmlContent />}
+            {toolTab === 'html-to-pdf' && <HtmlToPdfContent />}
+            {toolTab === 'pdf-to-md' && <PdfToMdContent />}
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </ToolShell>
   );
 }
 
@@ -430,47 +440,55 @@ function MdToHtmlContent() {
     });
   }, [batchFiles]);
 
+  const secondaryActionStyle: React.CSSProperties = {
+    backgroundColor: 'var(--home-input-bg)',
+    border: '1px solid var(--home-border-subtle)',
+    color: 'var(--home-text-primary)',
+  };
+
+  const primaryActionStyle: React.CSSProperties = {
+    backgroundColor: 'var(--home-btn-primary-bg)',
+    color: 'var(--home-btn-primary-fg)',
+  };
+
   return (
     <>
       {/* Mode Toggle */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => handleModeChange('paste')}
-          className={`py-2.5 px-5 rounded-xl text-sm font-medium transition-all ${
-            mode === 'paste'
-              ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-              : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-          }`}
-        >
-          ✏️ 粘贴 Markdown
-        </button>
-        <button
-          onClick={() => handleModeChange('upload')}
-          className={`py-2.5 px-5 rounded-xl text-sm font-medium transition-all ${
-            mode === 'upload'
-              ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-              : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-          }`}
-        >
-          📁 上传文件
-        </button>
-        <button
-          onClick={() => handleModeChange('batch')}
-          className={`py-2.5 px-5 rounded-xl text-sm font-medium transition-all ${
-            mode === 'batch'
-              ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-              : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-          }`}
-        >
-          📂 批量上传
-        </button>
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: 'paste', label: '✏️ 粘贴 Markdown' },
+            { id: 'upload', label: '📁 上传文件' },
+            { id: 'batch', label: '📂 批量上传' },
+          ] as const
+        ).map((tab) => {
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleModeChange(tab.id)}
+              className="py-2.5 px-4 sm:px-5 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+              style={
+                active
+                  ? primaryActionStyle
+                  : {
+                      background: 'var(--home-card-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                      color: 'var(--home-text-primary)',
+                    }
+              }
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Split Pane */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* LEFT: Editor / File List */}
-        <div className="glass-card p-4 flex flex-col min-h-[400px] md:min-h-[500px]">
-          {/* Hidden file input — always mounted */}
+        <div className="glass-card p-4 flex flex-col min-h-[380px] md:min-h-[480px]">
           <input
             ref={fileInputRef}
             type="file"
@@ -481,145 +499,251 @@ function MdToHtmlContent() {
           />
 
           {mode === 'batch' ? (
-            // ── Batch mode ──
             batchFiles.length === 0 ? (
               <div
                 {...dropProps}
                 onClick={handleReupload}
-                className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
-                  isDragging
-                    ? 'border-[#fb6400] bg-[#fb6400]/10'
-                    : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
-                }`}
+                className="flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-4 cursor-pointer transition-all"
+                style={{
+                  borderColor: isDragging
+                    ? 'var(--home-accent)'
+                    : 'var(--home-border-strong)',
+                  backgroundColor: isDragging
+                    ? 'var(--home-tag-bg)'
+                    : 'var(--home-input-bg)',
+                }}
               >
                 <div className="text-3xl mb-2">📂</div>
-                <p className="text-white/50 text-sm">
-                  {isDragging ? '释放文件到这里' : '点击选择多个 .md 文件，或拖拽，或按 Ctrl+V 粘贴'}
+                <p
+                  className="text-sm font-semibold text-center"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  {isDragging
+                    ? '释放文件到这里'
+                    : '点击选择多个 .md 文件，或拖拽，或按 Ctrl+V 粘贴'}
                 </p>
-                <p className="text-white/30 text-xs mt-1">支持批量上传，可同时处理多个文件</p>
+                <p
+                  className="text-xs mt-1 text-center"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  支持批量上传，可同时处理多个文件
+                </p>
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-semibold text-white">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2
+                    className="text-sm font-bold"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
                     📂 共 {batchFiles.length} 个文件
                   </h2>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
+                      type="button"
                       onClick={handleBatchAdd}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                      className="text-xs font-medium px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
                     >
                       添加更多
                     </button>
                     <button
+                      type="button"
                       onClick={handleBatchReupload}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                      className="text-xs font-medium px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
                     >
                       重新选择
                     </button>
                     <button
+                      type="button"
                       onClick={handleClear}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                      className="text-xs font-medium px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
                     >
                       清除全部
                     </button>
                   </div>
                 </div>
                 <div className="flex-1 overflow-y-auto space-y-2">
-                  {batchFiles.map(f => (
-                    <div
-                      key={f.id}
-                      onClick={() => setSelectedFileId(f.id)}
-                      className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer border transition-all ${
-                        selectedFileId === f.id
-                          ? 'bg-[#fb6400]/10 border-[#fb6400]/30'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10'
-                      }`}
-                    >
-                      <span className="text-white/60 flex-shrink-0">📄</span>
-                      <span className="flex-1 text-white text-sm truncate">{f.name}.md</span>
-                      <span className="text-green-400 text-xs flex-shrink-0">✓</span>
-                    </div>
-                  ))}
+                  {batchFiles.map((f) => {
+                    const active = selectedFileId === f.id;
+                    return (
+                      <div
+                        key={f.id}
+                        onClick={() => setSelectedFileId(f.id)}
+                        className="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--home-tag-bg)',
+                                border: '1px solid var(--home-accent)',
+                              }
+                            : {
+                                backgroundColor: 'var(--home-input-bg)',
+                                border: '1px solid var(--home-border-subtle)',
+                              }
+                        }
+                      >
+                        <span className="shrink-0">📄</span>
+                        <span
+                          className="flex-1 text-sm font-medium truncate"
+                          style={{ color: 'var(--home-text-primary)' }}
+                        >
+                          {f.name}.md
+                        </span>
+                        <span className="text-xs shrink-0" style={{ color: '#16a34a' }}>
+                          ✓
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             )
           ) : (
-            // ── Paste / Upload ──
             <>
               {hasContent ? (
                 <>
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-semibold text-white">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h2
+                      className="text-sm font-bold"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    >
                       {mode === 'upload' ? '📄 Markdown 文件' : '✏️ Markdown 源码'}
                     </h2>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 shrink-0">
                       {mode === 'upload' && (
                         <button
+                          type="button"
                           onClick={handleReupload}
-                          className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                          className="text-xs font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--home-chip-muted-bg)',
+                            color: 'var(--home-text-secondary)',
+                          }}
                         >
                           重新选择
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={handleClear}
-                        className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                        className="text-xs font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--home-chip-muted-bg)',
+                          color: 'var(--home-text-secondary)',
+                        }}
                       >
                         清空
                       </button>
                     </div>
                   </div>
-                  <textarea
-                    value={markdown}
-                    onChange={(e) => setMarkdown(e.target.value)}
-                    placeholder="在此输入或粘贴 Markdown 代码..."
-                    className="flex-1 w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none font-mono leading-relaxed"
-                  />
+                  <div
+                    className="site-focus-shell flex-1 flex rounded-xl p-3"
+                    style={{
+                      backgroundColor: 'var(--home-input-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                    }}
+                  >
+                    <textarea
+                      value={markdown}
+                      onChange={(e) => setMarkdown(e.target.value)}
+                      placeholder="在此输入或粘贴 Markdown 代码..."
+                      className="site-focus-inner flex-1 w-full bg-transparent text-sm resize-none font-mono leading-relaxed"
+                      style={{ color: 'var(--home-text-primary)' }}
+                    />
+                  </div>
                 </>
               ) : mode === 'upload' ? (
                 <div
                   {...dropProps}
                   onClick={handleReupload}
-                  className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
-                    isDragging
-                      ? 'border-[#fb6400] bg-[#fb6400]/10'
-                      : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
-                  }`}
+                  className="flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-4 cursor-pointer transition-all"
+                  style={{
+                    borderColor: isDragging
+                      ? 'var(--home-accent)'
+                      : 'var(--home-border-strong)',
+                    backgroundColor: isDragging
+                      ? 'var(--home-tag-bg)'
+                      : 'var(--home-input-bg)',
+                  }}
                 >
                   <div className="text-3xl mb-2">📄</div>
-                  <p className="text-white/50 text-sm">
-                    {isDragging ? '释放文件到这里' : '点击选择 .md 文件，或拖拽，或按 Ctrl+V 粘贴'}
+                  <p
+                    className="text-sm font-semibold text-center"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
+                    {isDragging
+                      ? '释放文件到这里'
+                      : '点击选择 .md 文件，或拖拽，或按 Ctrl+V 粘贴'}
                   </p>
-                  <p className="text-white/30 text-xs mt-1">支持 .md、.markdown 格式</p>
+                  <p
+                    className="text-xs mt-1 text-center"
+                    style={{ color: 'var(--home-text-secondary)' }}
+                  >
+                    支持 .md、.markdown 格式
+                  </p>
                 </div>
               ) : (
-                <textarea
-                  value={markdown}
-                  onChange={(e) => setMarkdown(e.target.value)}
-                  placeholder="在此输入或粘贴 Markdown 代码..."
-                  className="flex-1 w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none font-mono leading-relaxed"
-                />
+                <div
+                  className="site-focus-shell flex-1 flex rounded-xl p-3"
+                  style={{
+                    backgroundColor: 'var(--home-input-bg)',
+                    border: '1px solid var(--home-border-subtle)',
+                  }}
+                >
+                  <textarea
+                    value={markdown}
+                    onChange={(e) => setMarkdown(e.target.value)}
+                    placeholder="在此输入或粘贴 Markdown 代码..."
+                    className="site-focus-inner flex-1 w-full bg-transparent text-sm resize-none font-mono leading-relaxed"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  />
+                </div>
               )}
             </>
           )}
         </div>
 
         {/* RIGHT: Preview */}
-        <div className="glass-card p-4 flex flex-col min-h-[400px] md:min-h-[500px]">
-          <h2 className="text-sm font-semibold text-white mb-3">👁️ 预览</h2>
+        <div className="glass-card p-4 flex flex-col min-h-[380px] md:min-h-[480px]">
+          <h2
+            className="text-sm font-bold mb-3"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            👁️ 预览
+          </h2>
           {mode === 'batch' && currentBatchFile && (
-            <p className="text-xs text-white/40 mb-1">当前：{currentBatchFile.name}.md</p>
+            <p
+              className="text-xs mb-1.5"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              当前：{currentBatchFile.name}.md
+            </p>
           )}
           {previewHtml ? (
             <iframe
               srcDoc={previewSrcDoc}
-              className="flex-1 w-full border-0 rounded-lg bg-white"
+              className="flex-1 w-full border rounded-xl bg-white"
+              style={{ borderColor: 'var(--home-border-subtle)' }}
               title="Markdown 预览"
               sandbox=""
             />
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-white/30 text-sm space-y-2">
+            <div
+              className="flex-1 flex flex-col items-center justify-center text-sm space-y-2"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
               <div className="text-2xl">📄</div>
               <p>
                 {mode === 'batch'
@@ -635,83 +759,100 @@ function MdToHtmlContent() {
       {mode === 'batch' && batchFiles.length > 0 ? (
         <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
+            type="button"
             onClick={handleBatchDownload}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            style={secondaryActionStyle}
           >
             📦 批量下载 HTML
           </button>
           <button
+            type="button"
             onClick={handleBatchPdf}
             disabled={converting}
-            className="flex-1 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={primaryActionStyle}
           >
             {converting ? '⏳ 转换中…' : '📄 批量转 PDF（文字）'}
           </button>
           <button
+            type="button"
             onClick={handleBatchImagePdf}
             disabled={converting}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={secondaryActionStyle}
           >
             {converting ? '⏳ 转换中…' : '🖼️ 批量转 PDF（图片）'}
           </button>
           <button
+            type="button"
             onClick={handleBatchPrintPdf}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            style={secondaryActionStyle}
           >
             🖨️ 批量打印 PDF
           </button>
           {currentBatchFile && (
             <button
+              type="button"
               onClick={handleDownload}
-              className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
             >
               ⬇ 下载 {currentBatchFile.name}.html
             </button>
           )}
         </div>
-      ) : hasContent && (
-        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-          <button
-            onClick={handleCopyHtml}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
-          >
-            {copied ? '✅ 已复制到剪贴板' : '📋 复制 HTML 代码'}
-          </button>
-          <button
-            onClick={handleDownload}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
-          >
-            ⬇ 下载 HTML 文件
-          </button>
-          <button
-            onClick={() => handleDownloadPdf()}
-            disabled={converting}
-            className="flex-1 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {converting ? '⏳ 转换中…' : '📄 下载 PDF（文字）'}
-          </button>
-          <button
-            onClick={handleDownloadImagePdf}
-            disabled={converting}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {converting ? '⏳ 转换中…' : '🖼️ 下载 PDF（图片）'}
-          </button>
-          <button
-            onClick={handlePrintPdf}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
-          >
-            🖨️ 打印 PDF
-          </button>
-        </div>
+      ) : (
+        hasContent && (
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleCopyHtml}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              {copied ? '✅ 已复制到剪贴板' : '📋 复制 HTML 代码'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              ⬇ 下载 HTML 文件
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDownloadPdf()}
+              disabled={converting}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={primaryActionStyle}
+            >
+              {converting ? '⏳ 转换中…' : '📄 下载 PDF（文字）'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadImagePdf}
+              disabled={converting}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              {converting ? '⏳ 转换中…' : '🖼️ 下载 PDF（图片）'}
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPdf}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              🖨️ 打印 PDF
+            </button>
+          </div>
+        )
       )}
 
-      {/* Error */}
-      {error && (
-        <div className="glass-card p-4 animate-fade-in border border-red-500/30">
-          <p className="text-red-400 text-sm text-center">{error}</p>
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
     </>
   );
 }
@@ -1063,46 +1204,55 @@ function HtmlToPdfContent() {
     }
   }, [batchFiles, htmlToMd]);
 
+  const secondaryActionStyle: React.CSSProperties = {
+    backgroundColor: 'var(--home-input-bg)',
+    border: '1px solid var(--home-border-subtle)',
+    color: 'var(--home-text-primary)',
+  };
+
+  const primaryActionStyle: React.CSSProperties = {
+    backgroundColor: 'var(--home-btn-primary-bg)',
+    color: 'var(--home-btn-primary-fg)',
+  };
+
   return (
     <>
       {/* Mode Toggle */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => handleModeChange('paste')}
-          className={`py-2.5 px-5 rounded-xl text-sm font-medium transition-all ${
-            mode === 'paste'
-              ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-              : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-          }`}
-        >
-          ✏️ 粘贴 HTML
-        </button>
-        <button
-          onClick={() => handleModeChange('upload')}
-          className={`py-2.5 px-5 rounded-xl text-sm font-medium transition-all ${
-            mode === 'upload'
-              ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-              : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-          }`}
-        >
-          📁 上传文件
-        </button>
-        <button
-          onClick={() => handleModeChange('batch')}
-          className={`py-2.5 px-5 rounded-xl text-sm font-medium transition-all ${
-            mode === 'batch'
-              ? 'bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white shadow-lg shadow-orange-500/20'
-              : 'glass-card text-white/60 hover:text-white hover:border-white/30'
-          }`}
-        >
-          📂 批量上传
-        </button>
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: 'paste', label: '✏️ 粘贴 HTML' },
+            { id: 'upload', label: '📁 上传文件' },
+            { id: 'batch', label: '📂 批量上传' },
+          ] as const
+        ).map((tab) => {
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleModeChange(tab.id)}
+              className="py-2.5 px-4 sm:px-5 rounded-xl text-sm font-semibold transition-all cursor-pointer"
+              style={
+                active
+                  ? primaryActionStyle
+                  : {
+                      background: 'var(--home-card-bg)',
+                      border: '1px solid var(--home-border-subtle)',
+                      color: 'var(--home-text-primary)',
+                    }
+              }
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Split Pane */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* LEFT: File List / Upload Area */}
-        <div className="glass-card p-4 flex flex-col min-h-[400px] md:min-h-[500px]">
+        <div className="glass-card p-4 flex flex-col min-h-[380px] md:min-h-[480px]">
           <input
             ref={fileInputRef}
             type="file"
@@ -1117,133 +1267,230 @@ function HtmlToPdfContent() {
               <div
                 {...dropProps}
                 onClick={handleReupload}
-                className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
-                  isDragging
-                    ? 'border-[#fb6400] bg-[#fb6400]/10'
-                    : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
-                }`}
+                className="flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-4 cursor-pointer transition-all"
+                style={{
+                  borderColor: isDragging
+                    ? 'var(--home-accent)'
+                    : 'var(--home-border-strong)',
+                  backgroundColor: isDragging
+                    ? 'var(--home-tag-bg)'
+                    : 'var(--home-input-bg)',
+                }}
               >
                 <div className="text-3xl mb-2">📂</div>
-                <p className="text-white/50 text-sm">
-                  {isDragging ? '释放文件到这里' : '点击选择多个 .html 文件，或拖拽，或按 Ctrl+V 粘贴'}
+                <p
+                  className="text-sm font-semibold text-center"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  {isDragging
+                    ? '释放文件到这里'
+                    : '点击选择多个 .html 文件，或拖拽，或按 Ctrl+V 粘贴'}
                 </p>
-                <p className="text-white/30 text-xs mt-1">支持批量上传，可同时处理多个文件</p>
+                <p
+                  className="text-xs mt-1 text-center"
+                  style={{ color: 'var(--home-text-secondary)' }}
+                >
+                  支持批量上传，可同时处理多个文件
+                </p>
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-semibold text-white">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h2
+                    className="text-sm font-bold"
+                    style={{ color: 'var(--home-text-primary)' }}
+                  >
                     📂 共 {batchFiles.length} 个文件
                   </h2>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
+                      type="button"
                       onClick={handleBatchAdd}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                      className="text-xs font-medium px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
                     >
                       添加更多
                     </button>
                     <button
+                      type="button"
                       onClick={handleBatchReupload}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                      className="text-xs font-medium px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
                     >
                       重新选择
                     </button>
                     <button
+                      type="button"
                       onClick={handleClear}
-                      className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                      className="text-xs font-medium px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
                     >
                       清除全部
                     </button>
                   </div>
                 </div>
                 <div className="flex-1 overflow-y-auto space-y-2">
-                  {batchFiles.map(f => (
-                    <div
-                      key={f.id}
-                      onClick={() => setSelectedFileId(f.id)}
-                      className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer border transition-all ${
-                        selectedFileId === f.id
-                          ? 'bg-[#fb6400]/10 border-[#fb6400]/30'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10'
-                      }`}
-                    >
-                      <span className="text-white/60 flex-shrink-0">📄</span>
-                      <span className="flex-1 text-white text-sm truncate">{f.name}.html</span>
-                      <span className="text-green-400 text-xs flex-shrink-0">✓</span>
-                    </div>
-                  ))}
+                  {batchFiles.map((f) => {
+                    const active = selectedFileId === f.id;
+                    return (
+                      <div
+                        key={f.id}
+                        onClick={() => setSelectedFileId(f.id)}
+                        className="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all"
+                        style={
+                          active
+                            ? {
+                                backgroundColor: 'var(--home-tag-bg)',
+                                border: '1px solid var(--home-accent)',
+                              }
+                            : {
+                                backgroundColor: 'var(--home-input-bg)',
+                                border: '1px solid var(--home-border-subtle)',
+                              }
+                        }
+                      >
+                        <span className="shrink-0">📄</span>
+                        <span
+                          className="flex-1 text-sm font-medium truncate"
+                          style={{ color: 'var(--home-text-primary)' }}
+                        >
+                          {f.name}.html
+                        </span>
+                        <span className="text-xs shrink-0" style={{ color: '#16a34a' }}>
+                          ✓
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             )
-          ) : (
-            // ── Paste / Upload ──
-            mode === 'upload' && !hasContent ? (
-              <div
-                {...dropProps}
-                onClick={handleReupload}
-                className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
-                  isDragging
-                    ? 'border-[#fb6400] bg-[#fb6400]/10'
-                    : 'border-white/20 hover:border-[#fb6400]/50 hover:bg-white/5'
-                }`}
+          ) : mode === 'upload' && !hasContent ? (
+            <div
+              {...dropProps}
+              onClick={handleReupload}
+              className="flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-4 cursor-pointer transition-all"
+              style={{
+                borderColor: isDragging
+                  ? 'var(--home-accent)'
+                  : 'var(--home-border-strong)',
+                backgroundColor: isDragging
+                  ? 'var(--home-tag-bg)'
+                  : 'var(--home-input-bg)',
+              }}
+            >
+              <div className="text-3xl mb-2">📄</div>
+              <p
+                className="text-sm font-semibold text-center"
+                style={{ color: 'var(--home-text-primary)' }}
               >
-                <div className="text-3xl mb-2">📄</div>
-                <p className="text-white/50 text-sm">
-                  {isDragging ? '释放文件到这里' : '点击选择 .html 文件，或拖拽，或按 Ctrl+V 粘贴'}
-                </p>
-                <p className="text-white/30 text-xs mt-1">支持 .html、.htm 格式</p>
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-semibold text-white">
-                    {mode === 'upload' ? '📄 HTML 文件' : '✏️ HTML 源码'}
-                  </h2>
-                  {hasContent && (
-                    <div className="flex items-center gap-3">
-                      {mode === 'upload' && (
-                        <button
-                          onClick={handleReupload}
-                          className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
-                        >
-                          重新选择
-                        </button>
-                      )}
+                {isDragging
+                  ? '释放文件到这里'
+                  : '点击选择 .html 文件，或拖拽，或按 Ctrl+V 粘贴'}
+              </p>
+              <p
+                className="text-xs mt-1 text-center"
+                style={{ color: 'var(--home-text-secondary)' }}
+              >
+                支持 .html、.htm 格式
+              </p>
+            </div>
+          ) : (
+            // 保留稳定节点结构，防止粘贴模式空框输入首字时失焦
+            <>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2
+                  className="text-sm font-bold"
+                  style={{ color: 'var(--home-text-primary)' }}
+                >
+                  {mode === 'upload' ? '📄 HTML 文件' : '✏️ HTML 源码'}
+                </h2>
+                {hasContent && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {mode === 'upload' && (
                       <button
-                        onClick={handleClear}
-                        className="text-xs text-white/40 hover:text-[#fb6400] transition-colors"
+                        type="button"
+                        onClick={handleReupload}
+                        className="text-xs font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--home-chip-muted-bg)',
+                          color: 'var(--home-text-secondary)',
+                        }}
                       >
-                        清空
+                        重新选择
                       </button>
-                    </div>
-                  )}
-                </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleClear}
+                      className="text-xs font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--home-chip-muted-bg)',
+                        color: 'var(--home-text-secondary)',
+                      }}
+                    >
+                      清空
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div
+                className="site-focus-shell flex-1 flex rounded-xl p-3"
+                style={{
+                  backgroundColor: 'var(--home-input-bg)',
+                  border: '1px solid var(--home-border-subtle)',
+                }}
+              >
                 <textarea
                   value={htmlContent}
                   onChange={(e) => setHtmlContent(e.target.value)}
                   placeholder="在此输入或粘贴 HTML 代码..."
-                  className="flex-1 w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#fb6400] transition-all resize-none font-mono leading-relaxed"
+                  className="site-focus-inner flex-1 w-full bg-transparent text-sm resize-none font-mono leading-relaxed"
+                  style={{ color: 'var(--home-text-primary)' }}
                 />
-              </>
-            )
+              </div>
+            </>
           )}
         </div>
 
         {/* RIGHT: Preview */}
-        <div className="glass-card p-4 flex flex-col min-h-[400px] md:min-h-[500px]">
-          <h2 className="text-sm font-semibold text-white mb-3">👁️ 预览</h2>
+        <div className="glass-card p-4 flex flex-col min-h-[380px] md:min-h-[480px]">
+          <h2
+            className="text-sm font-bold mb-3"
+            style={{ color: 'var(--home-text-primary)' }}
+          >
+            👁️ 预览
+          </h2>
           {mode === 'batch' && currentBatchFile && (
-            <p className="text-xs text-white/40 mb-1">当前：{currentBatchFile.name}.html</p>
+            <p
+              className="text-xs mb-1.5"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
+              当前：{currentBatchFile.name}.html
+            </p>
           )}
           {previewSrcDoc ? (
             <iframe
               srcDoc={previewSrcDoc}
-              className="flex-1 w-full border-0 rounded-lg bg-white"
+              className="flex-1 w-full border rounded-xl bg-white"
+              style={{ borderColor: 'var(--home-border-subtle)' }}
               title="HTML 预览"
               sandbox="allow-same-origin"
             />
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-white/30 text-sm space-y-2">
+            <div
+              className="flex-1 flex flex-col items-center justify-center text-sm space-y-2"
+              style={{ color: 'var(--home-text-secondary)' }}
+            >
               <div className="text-2xl">📄</div>
               <p>
                 {mode === 'batch'
@@ -1259,85 +1506,102 @@ function HtmlToPdfContent() {
       {mode === 'batch' && batchFiles.length > 0 ? (
         <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
+            type="button"
             onClick={handleBatchConvert}
             disabled={converting}
-            className="flex-1 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={primaryActionStyle}
           >
             {converting ? '⏳ 转换中…' : '📄 批量转 PDF（文字）'}
           </button>
           <button
+            type="button"
             onClick={handleBatchImageConvert}
             disabled={converting}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={secondaryActionStyle}
           >
             {converting ? '⏳ 转换中…' : '🖼️ 批量转 PDF（图片）'}
           </button>
           <button
+            type="button"
             onClick={handleBatchPrintPdf}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            style={secondaryActionStyle}
           >
             🖨️ 批量打印 PDF
           </button>
           <button
+            type="button"
             onClick={handleBatchMd}
             disabled={converting}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            style={secondaryActionStyle}
           >
             {converting ? '⏳ 转换中…' : `📦 批量转 MD（${batchFiles.length} 个文件）`}
           </button>
           {currentBatchFile && (
             <button
+              type="button"
               onClick={() => handleConvertToPdf()}
               disabled={converting}
-              className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={secondaryActionStyle}
             >
               ⬇ 下载 {currentBatchFile.name}.pdf
             </button>
           )}
         </div>
-      ) : hasContent && (
-        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-          <button
-            onClick={() => handleConvertToPdf()}
-            disabled={converting}
-            className="flex-1 py-3 bg-gradient-to-r from-[#fb6400] to-[#ff8c00] text-white rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {converting ? '⏳ 转换中…' : '📄 下载 PDF（文字）'}
-          </button>
-          <button
-            onClick={() => handleConvertToImagePdf()}
-            disabled={converting}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {converting ? '⏳ 转换中…' : '🖼️ 下载 PDF（图片）'}
-          </button>
-          <button
-            onClick={handlePrintPdf}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
-          >
-            🖨️ 打印 PDF
-          </button>
-          <button
-            onClick={handleCopyMd}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
-          >
-            {mdCopied ? '✅ 已复制' : '📋 复制 Markdown'}
-          </button>
-          <button
-            onClick={handleDownloadMd}
-            className="flex-1 py-3 bg-white/10 text-white/80 rounded-xl hover:bg-white/20 transition-all text-sm font-medium flex items-center justify-center gap-2"
-          >
-            ⬇ 下载 Markdown
-          </button>
-        </div>
+      ) : (
+        hasContent && (
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => handleConvertToPdf()}
+              disabled={converting}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={primaryActionStyle}
+            >
+              {converting ? '⏳ 转换中…' : '📄 下载 PDF（文字）'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleConvertToImagePdf()}
+              disabled={converting}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              {converting ? '⏳ 转换中…' : '🖼️ 下载 PDF（图片）'}
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPdf}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              🖨️ 打印 PDF
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyMd}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              {mdCopied ? '✅ 已复制' : '📋 复制 Markdown'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadMd}
+              className="flex-1 py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              style={secondaryActionStyle}
+            >
+              ⬇ 下载 Markdown
+            </button>
+          </div>
+        )
       )}
 
-      {/* Error */}
-      {error && (
-        <div className="glass-card p-4 animate-fade-in border border-red-500/30">
-          <p className="text-red-400 text-sm text-center">{error}</p>
-        </div>
-      )}
+      {error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
     </>
   );
 }
