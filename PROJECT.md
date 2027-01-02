@@ -23,7 +23,14 @@
 
 ## 2. 设计系统
 
-### 颜色方案
+### 双视觉体系与样式隔离
+- **正式首页（`/`）**：已切换为去暖橙双皮肤 × 浅/深双主题体系（通过 `app/layout.tsx` pre-hydration 脚本与 `HomeShowcase` 挂载 `html[data-home-active='true']` 严格隔离，离开首页后自动清除）：
+  - **默认皮肤 `sky-blue`**：浅色「晴空天蓝」（`#EDF6FC` 底 / `#1A2B3C` 主文 / `#3B96EA` 强调）与深色「深海星夜」（`#0F1B29` 底 / `#E8F2FA` 主文 / `#5EB4FA` 强调）
+  - **可选皮肤 `forest-sage`**：浅色「森氧雾青」（`#EEF3EE` 底 / `#24352B` 主文 / `#6E937C` 强调）与深色「深松针青夜色」（`#14201C` 底 / `#E6EFE9` 主文 / `#8FB8A8` 强调）
+  - 桌面端（`>=1024px`）采用单上下文懒加载 WebGL2 柔和极光（`<=1 canvas`）；移动端（`<1024px`）、粗指针、系统减动效或开启「省电 / 简洁背景模式」自动降级为纯 CSS 静态雾面（`0 canvas`）
+- **子工具页（35 个 `app/tools/*`）与 `/feedback`**：暂保留既有深色网格光晕皮肤（待二期统一换皮），严禁被首页浅色变量或全局规则串色。
+
+### 子工具页颜色方案（深色网格皮肤）
 | 用途 | 颜色值 | 说明 |
 |------|--------|------|
 | 主色（橙色） | `#fb6400` | 按钮、Logo、标题、选中态 |
@@ -136,10 +143,10 @@
 │       ├── wheel/           # 大转盘
 │       └── word-count/      # 字数统计
 ├── components/
-│   ├── Header.tsx           # 顶栏：Logo + 搜索框 + 在线状态
-│   ├── ChatWidget.tsx       # 全站右下角 AI 客服气泡（z-40，展开时 z-[95]）
-│   ├── CategoryNav.tsx      # 分类导航栏（sticky）
-│   ├── ToolCard.tsx         # 工具卡片组件
+│   ├── home/                # 正式首页双主题组件体系（HomeShowcase、HomeToolCard、HomeGlassAssistant、HomeAtmosphere、HomeSoftAurora、HomeSettingsPanel、HomeCommandModal、HomeMobileDock、HomeCursorAndRipple、HomeTechTitle、HomeThemeToggle、HomeBrandBadge、homeSearch.ts、homeSolarAtmosphere.ts、homeToolMeta.ts、homeToolIcons.ts、home.css）
+│   ├── ui/
+│   │   └── ThoughtLine.tsx  # 子工具页 ChatWidget 思考计时条
+│   ├── ChatWidget.tsx       # 子工具页与反馈页右下角 AI 客服气泡（pathname === '/' 时自动 return null 让位给 HomeGlassAssistant）
 │   ├── BackButton.tsx       # 统一返回按钮（回分类页）
 │   ├── FullscreenButton.tsx # 全屏切换按钮
 │   ├── CategorySelector.tsx # 分类选择器
@@ -218,23 +225,16 @@
 
 **所有工具页面和新增工具都必须使用 `BackButton` 返回。**
 
-### 5.2 Header 组件
-- 固定顶部 (`fixed top-0`)，滚动后加深背景 + 毛玻璃效果
-- 左侧：Logo（橙色渐变方块 + "9" + "9943小工具大全"）
-- 中间：搜索框（圆角，实时搜索，支持按名称/描述/标签/功能关键词 `keywords` 匹配，支持空格拆分多关键词）
-- 右侧：绿色脉冲点 + "在线"文字（预留在线人数功能，暂未实现）
+### 5.2 正式首页导航与搜索体系（`components/home/`）
+- **顶栏浮岛**：左侧 `HomeBrandBadge`（透明棱镜 9943 徽章，`<Link href="/feedback">` 保留跳转意见反馈页契约）、中间实时拼音/首字母/模糊检索框（`homeSearch.ts` + `Ctrl+K` 快捷检索弹窗 `HomeCommandModal`）、右侧浅/深主题切换开关（`HomeThemeToggle`）。
+- **视口分级分类导航**：宽屏（`>=1600px`）固定左侧可展开磨砂分类栏 + 偏好设置入口；中屏（`1024–1599px`）顶部悬浮分类条；移动端（`<1024px`）吸顶大圆角搜索框（`16px` 防 iOS 缩放）+ 横向分类芯片 + 底部固定 4 项悬浮玻璃 Dock（`HomeMobileDock`：[ 全部 | 收藏 | 历史 | AI 客服 ]）。
+- **双形态玻璃 AI 客服（`HomeGlassAssistant`）**：桌面端右下角低调磨砂入口展开聊天面板，移动端由底栏 Dock 第 4 项唤起半屏玻璃抽屉；直连真实 `/api/chat` 流式 SSE（`{"t"}`/`{"e"}`/`{"done":true}`），支持停止断流、清空对话、`isComposing` 保护、以及自动解析 AI 回复中的 `「工具名」` / `/tools/...` 渲染可点击推荐工具小卡（不写本地聊天存储）。旧全局 `ChatWidget` 在 `pathname === '/'` 时自动 `return null` 让位，35 个子工具页与 `/feedback` 原样保留。
 
-### 5.3 CategoryNav 组件
-- `sticky top-16`，固定在 Header 下方
-- 水平滚动，选中态为橙色渐变胶囊
-- 使用 URL 参数 `?category=xxx` 保持状态
-
-### 5.4 ToolCard 组件
-- 玻璃卡片样式 (`glass-card`)
-- 悬浮时：放大 1.05x + 橙色渐变覆盖 + 底部橙色线条展开
-- 内容：图标（14×14 容器） + 名称 + 描述
-- 图标支持 emoji 和 `/` 开头的图片路径
-- **外部网站工具**: 卡片本身可点击进入详情页（非直接跳转）
+### 5.3 工具卡片与收藏排序（`HomeToolCard`）
+- **统一等高槽位**：所有卡片外层固定 `h-[168px]` 槽位（`grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`），桌面悬停启用防抖动向上/向下避让延伸面板展示详细说明与亮点标签，强辨识度软件/外站支持矢量/原生图标 0ms 两态直切。
+- **原生 `<Link>` 语义**：主导航载体使用 Next.js `<Link href={targetUrl}>`（外链直跳用 `<a>`），普通左键走 195ms 可打断雾散转场，完整保留中键/Ctrl/右键新标签打开与路由预取；收藏爱心与操作按钮作为独立兄弟元素（`z-20`）零嵌套交互违规。
+- **双轨收藏与排序**：移动端/触屏常驻渲染收藏爱心，桌面端支持悬停及 `:focus-within` 键盘聚焦显露；收藏视图支持 500ms 长按拖拽排序（含边缘瞬时滚屏与防 iOS 呼出菜单）及「编辑排序」显式前移/后移/移除。
+- **外部网站工具**: 卡片点击进入 `/tools/site/[slug]` 详情页，且点击外站工具或新标签打开时不写入 `9943-home-return-state`。
 
 ### 5.5 网站工具详情页 (/tools/site/[slug])
 - 点击网站工具卡片 → 进入介绍页面（功能特点列表）→ "点击前往"按钮 → 新标签页打开外部链接
@@ -281,10 +281,9 @@ const { isDragging, dropProps } = useFileUpload({
 ---
 
 ## 6. 工具卡片尺寸规范
-- 所有工具卡片的容器框必须保持一致大小
-- 使用 `min-h-[2.5rem]` 确保名称和描述区域对齐
-- 网格布局：`grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5`
-- 间距：`gap-4`
+- 首页所有工具卡片固定外层槽位 `h-[168px]`（`HomeToolCard`），保证静态高度零方差
+- 网格布局：`grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`
+- 间距：`gap-3 sm:gap-5 lg:gap-6`
 
 ---
 
@@ -612,6 +611,8 @@ const { isDragging, dropProps } = useFileUpload({
 |------|------|------|------|
 | `9943-tool-favorites` | storage.ts | 工具收藏列表（工具ID数组） | 无 |
 | `9943-tool-history` | storage.ts | 工具使用历史（toolId + timestamp） | 100 条 |
+| `9943-home-prefs` | HomeSettingsPanel.tsx / HomeShowcase.tsx | 首页外观偏好（皮肤、浅/深主题、指针开关与颜色、省电简洁背景模式） | 无 |
+| `9943-fav-sort-hint-seen` | HomeShowcase.tsx | 收藏区长按排序一次性提示已读标记 | 无 |
 | `wheel-custom-presets` | wheel 页面 | 自定义转盘类别 | 无 |
 | `wheel-current-items` | wheel 页面 | 当前转盘选项 | 无 |
 | `wheel-active-preset` | wheel 页面 | 当前预设名 | 无 |
@@ -629,6 +630,11 @@ const { isDragging, dropProps } = useFileUpload({
 | `tianjige-last-backup` | tianjige 页面 | 上次导出备份的时间戳（超 24 小时提醒备份） | 无 |
 
 > 注意：`lib/storage.ts` 的键名仍保留 `ai-hook-lab-` 前缀（从 Ai Hook Lab 迁移而来）
+
+### sessionStorage 键名汇总
+| 键名 | 来源 | 用途 | 生命周期 |
+|------|------|------|----------|
+| `9943-home-return-state` | HomeShowcase.tsx | 站内工具页返回首页时的分类、搜索词与滚动位置记忆（仅站内非外链直跳写入；带 30 分钟 TTL；不覆盖直接访问的不同 `?category=` URL） | 会话内（用后清理 / 30 分钟过期） |
 
 ### IndexedDB 数据库
 | 数据库 | 来源 | 用途 |
@@ -689,6 +695,8 @@ DY_COOKIES=ttwid=...; sessionid=...; UIFID=...
 | next | 框架 |
 | react / react-dom | UI 库 |
 | tailwindcss | 样式 |
+| framer-motion | 首页流体玻璃导航、弹窗与抽屉动效 |
+| lucide-react | 首页与界面矢量图标库 |
 | qrcode | 二维码生成 |
 | pdf-lib | PDF 操作 |
 | docx | Word 文档操作 |
@@ -734,10 +742,9 @@ lang: 'zh-CN'
 本文档是项目的唯一权威设计文档。任何代码变更如导致本文档描述与实际情况不一致，**必须同步更新**本文档对应章节，确保文档始终反映项目当前状态。
 
 ### 风格一致性：
-- 主色 `#fb6400` 不可更改
-- "9943小工具大全"标题保持橙色，不改样式
-- 新页面需包含相同的背景效果（网格 + 光晕）
-- 使用 `glass-card` 类实现毛玻璃效果
+- 首页使用双皮肤 × 浅/深双主题（默认晴空天蓝 / 深海星夜，可选森氧雾青），通过 `html[data-home-active='true']` 隔离
+- 子工具页与 `/feedback` 暂保留既有深色网格光晕皮肤（`#0a0a1a` + `#fb6400` 强调色 + `glass-card`），新增子工具页保持一致直至二期换皮
+- 新增/变更工具须同步维护 `lib/tools.ts`、`lib/site-features.ts`、`lib/faq.ts` 及首页联动文件 `components/home/homeToolMeta.ts`、`homeToolIcons.ts`、`homeSearch.ts`
 
 ---
 
@@ -963,6 +970,11 @@ lang: 'zh-CN'
 - [x] **15执行（2 处实机观察微调收口，2026-12-30）** —— 零新增依赖完成：
   - `md-to-html` Tab 2（`HtmlToPdfContent`）：保持粘贴模式 `<textarea>` 位于稳定 React 节点，消除空框输入首字时因条件渲染分支切换导致的短暂失焦（DOMPurify 双层净化不变）
   - `fast-download`：`< 1MB` 小文件推荐 `autoThreadCount = 4` 时同步 `setThreadCount(4)`（仅在未命中合法断点续传时同步），确保界面显示与实际分片线程数一致；命中合法续传记录时优先沿用 `state.threadCount`
+- [x] **26执行（正式首页换装与 `25执行` 排雷修复闭环，2027-01-02）** —— 零新增依赖完成：
+  - 将定版重构方案正式迁入 `components/home/` 并替换 `app/page.tsx`（外包 `<Suspense>`），冻结生产持久化键 `9943-home-prefs` / `9943-fav-sort-hint-seen` / `9943-home-return-state`，清除 `/ui-lab` 及 `18执行` 零引用死代码（保留 `components/ui/ThoughtLine.tsx` 供子工具页 `ChatWidget` 使用）
+  - 正式首页双形态玻璃客服（`HomeGlassAssistant`）接通真实 `/api/chat` 流式 SSE（含停止断流、清空、`isComposing` 防误发、自动解析推荐工具小卡），旧 `ChatWidget` 在 `pathname === '/'` 自动让位；`HomeBrandBadge` 恢复 `<Link href="/feedback">` 契约
+  - 一次性修复 P0-1（移动端/触屏/键盘添加收藏）、P1-1（卡片内按钮键盘冒泡）、P1-2（返回状态 TTL 与外站/URL 冲突）、P1-3（手机 AI 抽屉推荐卡 `scrollY` 归零）、P1-4（边缘滚屏 `instant`）、P1-5（`app/layout.tsx` 仅首页 pre-hydration 防闪烁 + URL 分类初值）、P1-6（卡片原生 `<Link>` 语义与无障碍零嵌套）及全部高优 P2（全局 `html[data-home-active='true']` 样式隔离、移动端拖拽 `:active` 优先级与 `-webkit-touch-callout`、状态更新无副作用、无效收藏 ID 清洗、禁用按钮光标、共享单视口监听）
+  - 同步修订 `AGENTS.md` 与 `PROJECT.md`
 - [ ] 右上角在线人数功能（计划接入实时统计）
 - [ ] Git 上传 + Vercel 部署
 - [ ] 开发工具分类的工具补充

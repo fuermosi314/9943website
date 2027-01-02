@@ -15,9 +15,9 @@
 
 ## 3. UI 与数据联动规范
 
-- **视觉一致性**：主色 `#fb6400` 不可更改，“9943小工具大全”标题保持橙色；所有工具卡片框尺寸必须一致；工具页面须包含统一导航栏与背景效果。
-- **导航约束**：工具页面返回必须回到上级分类，禁止跳回“全部工具”。
-- **三份数据全量联动**：新增或变更工具必须在 `lib/tools.ts` 注册/更新，外部网站工具还需在 `lib/site-features.ts` 维护 features，并核对 `lib/faq.ts` 是否需补充或更新问答。这三份数据会全量注入 AI 客服 system prompt，任一份漏更都会导致客服答错或掉入兜底话术。
+- **视觉一致性**：首页已切换为去暖橙双主题体系（默认「晴空天蓝 / 深海星夜」，可选「森氧雾青 / 深松针青夜色」），所有首页工具卡片容器槽位高度必须一致；35 个子工具页与 `/feedback` 暂保留既有深色网格光晕皮肤（`#0a0a1a` + `#fb6400` 强调色）待二期统一换皮，首页与子工具页样式通过 `html[data-home-active='true']` 严格隔离、严禁串色。
+- **导航约束**：工具页面返回必须回到上级分类（`/?category=<id>`），禁止跳回“全部工具”。
+- **多份数据全量联动**：新增或变更工具必须在 `lib/tools.ts` 注册/更新，外部网站工具还需在 `lib/site-features.ts` 维护 features，并核对 `lib/faq.ts` 是否需补充或更新问答（这三份数据会全量注入 AI 客服 system prompt，任一份漏更都会导致客服答错或掉入兜底话术）；同时须同步更新首页展示与检索配置 `components/home/homeToolMeta.ts`、`components/home/homeToolIcons.ts`、`components/home/homeSearch.ts`。
 - **天机阁 / 3D 工具多处文案联动**：操作说明分散在 `components/tianjige/FirstGuide.tsx`、`components/tianjige/Scene3D.tsx`、`components/tianjige/SceneManager.tsx`、`PROJECT.md`、`lib/faq.ts`，修改交互时必须逐处核对同步。
 - **软件工具自动版本**：软件下载类工具须动态拉取 GitHub latest release，禁止硬编码版本号与下载链接。
 - **GitHub 镜像维护**：下载镜像代理列表统一在 `app/api/github-mirrors/route.ts` 维护。

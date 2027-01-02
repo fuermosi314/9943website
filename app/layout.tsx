@@ -16,16 +16,22 @@ export const viewport: Viewport = {
   themeColor: '#0a0a1a',
 };
 
+// 极简 pre-hydration 主题防闪烁脚本：仅当 pathname === '/' 时读取 9943-home-prefs 并提前写入 html data-*，零副作用、绝不污染 35 个深色子工具页
+const HOME_PRE_HYDRATION_SCRIPT = `(function(){try{if(location.pathname!=='/')return;var r=document.documentElement;r.dataset.homeActive='true';var skin='sky-blue',theme='light';var raw=localStorage.getItem('9943-home-prefs');if(raw){var p=JSON.parse(raw);if(p&&p.skin==='forest-sage')skin='forest-sage';if(p&&p.theme==='dark')theme='dark';}r.dataset.homeSkin=skin;r.dataset.homeTheme=theme;}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN" className="scroll-smooth">
+    <html lang="zh-CN" className="scroll-smooth" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: HOME_PRE_HYDRATION_SCRIPT }} />
+      </head>
       <body className="antialiased">
         {children}
-        {/* 全站在线客服，右下角气泡 */}
+        {/* 子工具页与反馈页在线客服（正式首页 / 由 HomeGlassAssistant 承接，ChatWidget 自动让位） */}
         <ChatWidget />
       </body>
     </html>

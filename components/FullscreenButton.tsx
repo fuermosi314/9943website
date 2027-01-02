@@ -5,9 +5,14 @@ import { useState, useEffect } from 'react';
 interface FullscreenButtonProps {
   className?: string;
   showHint?: boolean;
+  variant?: 'dark' | 'light';
 }
 
-export default function FullscreenButton({ className = '', showHint = false }: FullscreenButtonProps) {
+export default function FullscreenButton({
+  className = '',
+  showHint = false,
+  variant = 'dark',
+}: FullscreenButtonProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showTip, setShowTip] = useState(showHint);
 
@@ -32,12 +37,20 @@ export default function FullscreenButton({ className = '', showHint = false }: F
     }
   };
 
+  const isLight = variant === 'light';
+
   return (
     <div className={`relative inline-flex items-center ${className}`}>
       <button
+        type="button"
         onClick={toggle}
-        className="flex items-center justify-center w-10 h-10 text-white/60 hover:text-[#fb6400] transition-colors"
+        className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors ${
+          isLight
+            ? 'text-[#475569] hover:text-[#0ea5e9] hover:bg-sky-50'
+            : 'w-10 h-10 text-white/60 hover:text-[#fb6400]'
+        }`}
         title={isFullscreen ? '退出全屏' : '全屏'}
+        aria-label={isFullscreen ? '退出全屏' : '全屏'}
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           {isFullscreen ? (
@@ -48,7 +61,13 @@ export default function FullscreenButton({ className = '', showHint = false }: F
         </svg>
       </button>
       {showTip && (
-        <span className="absolute top-full left-1/2 -translate-x-1/2 mt-2 whitespace-nowrap text-xs text-white/60 bg-black/80 px-2 py-1 rounded pointer-events-none animate-pulse">
+        <span
+          className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 whitespace-nowrap text-xs px-2.5 py-1 rounded-full pointer-events-none animate-pulse ${
+            isLight
+              ? 'text-[#0284c7] bg-white/90 border border-sky-200/80 shadow-[0_6px_16px_rgba(14,165,233,0.16)]'
+              : 'text-white/60 bg-black/80'
+          }`}
+        >
           建议全屏体验
         </span>
       )}

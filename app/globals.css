@@ -262,3 +262,58 @@ html\:fullscreen .max-w-sm,
 .ReactCrop .ReactCrop__crop-selection:focus {
   outline-color: #fb6400;
 }
+
+/* ===== 正式首页作用域全局壳层隔离（仅 html[data-home-active='true'] 生效，严禁影响 35 个深色子工具页与 /feedback） ===== */
+html[data-home-active='true'] {
+  --home-bg: #EDF6FC;
+  color-scheme: light;
+  background-color: var(--home-bg);
+}
+
+html[data-home-active='true'][data-home-skin='sky-blue'][data-home-theme='dark'] {
+  --home-bg: #0F1B29;
+  color-scheme: dark;
+}
+
+html[data-home-active='true'][data-home-skin='forest-sage'][data-home-theme='light'] {
+  --home-bg: #EEF3EE;
+  color-scheme: light;
+}
+
+html[data-home-active='true'][data-home-skin='forest-sage'][data-home-theme='dark'] {
+  --home-bg: #14201C;
+  color-scheme: dark;
+}
+
+html[data-home-active='true'] body {
+  background-color: var(--home-bg);
+  color: inherit;
+}
+
+/* 正式首页隐藏旧深色渐变光晕与 50px 网格线，防止串色；离开首页后自动恢复 */
+html[data-home-active='true'] body::before,
+html[data-home-active='true'] body::after {
+  display: none;
+}
+
+/* 正式首页浅/深自适应滚动条，确保浅色主题下滚动条清晰可见 */
+html[data-home-active='true']::-webkit-scrollbar-thumb,
+html[data-home-active='true'] ::-webkit-scrollbar-thumb {
+  background: rgba(26, 43, 60, 0.24);
+  border-radius: 3px;
+}
+
+html[data-home-active='true']::-webkit-scrollbar-thumb:hover,
+html[data-home-active='true'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(26, 43, 60, 0.38);
+}
+
+html[data-home-active='true'][data-home-theme='dark']::-webkit-scrollbar-thumb,
+html[data-home-active='true'][data-home-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: rgba(163, 188, 210, 0.28);
+}
+
+html[data-home-active='true'][data-home-theme='dark']::-webkit-scrollbar-thumb:hover,
+html[data-home-active='true'][data-home-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(163, 188, 210, 0.44);
+}
