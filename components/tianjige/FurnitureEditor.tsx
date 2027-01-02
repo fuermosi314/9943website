@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { Furniture } from '@/lib/tianjige-db';
 import { FURNITURE_DEFAULTS } from './FurnitureRenderer';
 
@@ -26,16 +27,14 @@ interface FurnitureEditorProps {
 export default function FurnitureEditor({
   show, editingFurniture, editForm, onClose, onSave, onDelete, onMove, setEditForm,
 }: FurnitureEditorProps) {
-  if (!show || !editingFurniture) return null;
+  if (!show || !editingFurniture || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="fixed inset-0 z-[102] flex items-end sm:items-center justify-center sm:p-4 site-modal-backdrop"
     >
       <div
-        className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md border shadow-2xl max-h-[90vh] overflow-y-auto"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[90vh] overflow-y-auto"
       >
         <div
           className="p-5 border-b flex items-center justify-between"
@@ -162,6 +161,7 @@ export default function FurnitureEditor({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

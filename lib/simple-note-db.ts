@@ -91,9 +91,13 @@ export async function getAllDatesWithEntries(): Promise<string[]> {
   return new Promise(async (resolve, reject) => {
     const db = await openDB();
     const tx = db.transaction('entries', 'readonly');
-    const idx = tx.objectStore('entries').index('date');
-    const req = idx.getAllKeys();
-    req.onsuccess = () => resolve(Array.from(new Set(req.result as string[])));
+    const req = tx.objectStore('entries').getAll();
+    req.onsuccess = () => {
+      const dates = (req.result as DiaryEntry[])
+        .map((entry) => entry.date)
+        .filter((d): d is string => typeof d === 'string' && d.length > 0);
+      resolve(Array.from(new Set(dates)));
+    };
     req.onerror = () => reject(req.error);
     tx.oncomplete = () => db.close();
   });

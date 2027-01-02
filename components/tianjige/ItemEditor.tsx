@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Item, PhotoRef } from '@/lib/tianjige-db';
 import CategorySelector from '@/components/CategorySelector';
 import DatePicker from '@/components/DatePicker';
@@ -92,17 +93,15 @@ export default function ItemEditor({
     return () => window.removeEventListener('paste', handleWindowPaste);
   }, [show]);
 
-  if (!show) return null;
+  if (!show || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="site-modal-backdrop fixed inset-0 z-[102] flex items-end sm:items-center justify-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md border shadow-2xl max-h-[90vh] overflow-y-auto"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -266,6 +265,7 @@ export default function ItemEditor({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

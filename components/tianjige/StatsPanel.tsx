@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { Scene } from '@/lib/tianjige-db';
 
 interface StatsPanelProps {
@@ -9,7 +10,7 @@ interface StatsPanelProps {
 }
 
 export default function StatsPanel({ show, scenes, onClose }: StatsPanelProps) {
-  if (!show) return null;
+  if (!show || typeof document === 'undefined') return null;
 
   const allItems = scenes.flatMap(s => s.furniture.flatMap(f => f.items));
   const totalItems = allItems.reduce((sum, i) => sum + i.quantity, 0);
@@ -32,15 +33,13 @@ export default function StatsPanel({ show, scenes, onClose }: StatsPanelProps) {
     .map(([name, data]) => ({ name, ...data }))
     .sort((a, b) => b.count - a.count);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 site-modal-backdrop"
       onClick={onClose}
     >
       <div
-        className="rounded-t-2xl sm:rounded-2xl border w-full max-w-md max-h-[75vh] overflow-y-auto p-6 shadow-2xl"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[75vh] overflow-y-auto p-6"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex justify-between items-center mb-4">
@@ -104,6 +103,7 @@ export default function StatsPanel({ show, scenes, onClose }: StatsPanelProps) {
           <p className="text-[var(--home-text-secondary)] text-sm text-center py-8">还没有添加任何物品</p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

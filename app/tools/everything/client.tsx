@@ -68,7 +68,7 @@ export default function EverythingPage() {
             data-testid="tool-hero-icon"
             data-icon-kind="native-image"
           >
-            <img src="/site-icons/everything.ico" alt="Everything" className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm" />
+            <img src="/site-icons/everything.png" alt="Everything" className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm" />
           </div>
           <h2 className="text-2xl font-bold text-[var(--home-text-primary)] mb-2">Everything 下载</h2>
           <p className="text-[var(--home-text-secondary)] text-sm">

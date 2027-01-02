@@ -38,6 +38,8 @@ const CHAR_PINYIN: Record<string, string> = {
   娱: 'yu', 乐: 'le', 软: 'ruan', 尺: 'chi', 寸: 'cun', 瘦: 'shou', 身: 'shen',
   抠: 'kou', 放: 'fang', 镜: 'jing', 像: 'xiang', 追: 'zhui', 剧: 'ju', 做: 'zuo',
   饭: 'fan', 抽: 'chou', 签: 'qian', 胖: 'pang', 进: 'jin', 预: 'yu', 览: 'lan',
+  材: 'cai', 保: 'bao', 质: 'zhi', 补: 'bu', 货: 'huo', 备: 'bei', 忘: 'wang', 拼: 'pin',
+  接: 'jie', 除: 'chu', 瓦: 'wa', 特: 'te',
 };
 
 const TOOL_PINYIN_ALIASES: Record<string, string[]> = {
@@ -66,7 +68,7 @@ const TOOL_PINYIN_ALIASES: Record<string, string[]> = {
   'video-unwatermark': ['shipinqushuiyin', 'spqsy', 'qushuiyin', 'douyin', 'shipin', 'sp', 'qsy'],
   'fast-download': ['gaosuxiazai', 'gsxz', 'xiazai', 'jiasu'],
   tianjige: ['tianjige', 'tjg', 'shouna', 'wupin', '3d'],
-  consumables: ['haozhitong', 'hzt', 'xiaohaopin', 'kucun', 'buhuo'],
+  consumables: ['haozhitong', 'hzt', 'haocai', 'hc', 'consumables', 'xiaohaopin', 'riyongpin', 'kucun', 'buhuo'],
   everything: ['everythingxiazai', 'wenjiansousuo', 'miaosou', 'everything'],
   treesize: ['treesizexiazai', 'cipanfenxi', 'cipan', 'dawenjian', 'treesize'],
   steam: ['steamxiazai', 'steam', 'youxipingtai'],
@@ -100,6 +102,8 @@ const TOOL_PINYIN_ALIASES: Record<string, string[]> = {
 
 interface IndexedTool {
   tool: Tool;
+  idLower: string;
+  idCompact: string;
   nameLower: string;
   descLower: string;
   catNameLower: string;
@@ -174,6 +178,8 @@ function getSearchIndex(): IndexedTool[] {
   }
 
   cachedIndex = tools.map((tool) => {
+    const idLower = tool.id.toLowerCase();
+    const idCompact = idLower.replace(/-/g, '');
     const nameLower = tool.name.toLowerCase();
     const descLower = tool.description.toLowerCase();
     const catName = catMap.get(tool.category) ?? tool.category;
@@ -192,6 +198,8 @@ function getSearchIndex(): IndexedTool[] {
     }
 
     const combinedTokens = [
+      idLower,
+      idCompact,
       nameLower,
       namePy.full,
       namePy.initials,
@@ -206,6 +214,8 @@ function getSearchIndex(): IndexedTool[] {
 
     return {
       tool,
+      idLower,
+      idCompact,
       nameLower,
       descLower,
       catNameLower,
@@ -229,6 +239,10 @@ function scoreSingleToken(item: IndexedTool, q: string): number {
   if (item.nameLower === q) score += 120;
   else if (item.nameLower.startsWith(q)) score += 95;
   else if (item.nameLower.includes(q)) score += 72;
+
+  if (item.idLower === q || item.idCompact === q) score += 108;
+  else if (item.idLower.startsWith(q) || item.idCompact.startsWith(q)) score += 80;
+  else if (q.length >= 2 && (item.idLower.includes(q) || item.idCompact.includes(q))) score += 54;
 
   if (item.namePinyin === q || item.nameInitials === q || item.aliases.includes(q)) {
     score += 105;

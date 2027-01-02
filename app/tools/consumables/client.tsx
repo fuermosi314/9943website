@@ -1,6 +1,7 @@
 'use client';
 import { useToolHistory } from '@/lib/useToolHistory';
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import ToolShell from '@/components/ToolShell';
 import CategorySelector from '@/components/CategorySelector';
 import DatePicker from '@/components/DatePicker';
@@ -398,16 +399,15 @@ export default function ConsumablesPage() {
         />
       )}
 
-      {/* 删除确认 */}
-      {showDeleteConfirm && (
+      {/* 删除确认（Portal 覆全屏，高于顶栏与 AI 按钮） */}
+      {showDeleteConfirm && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 site-modal-backdrop"
           onClick={() => setShowDeleteConfirm(null)}
+          data-testid="consumables-delete-modal"
         >
           <div
-            className="rounded-2xl p-6 max-w-sm w-full border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-2xl p-6 max-w-sm w-full"
             onClick={e => e.stopPropagation()}
           >
             <h3 className="text-[var(--home-text-primary)] font-bold mb-2">确认删除</h3>
@@ -429,23 +429,23 @@ export default function ConsumablesPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* 导入弹窗 */}
-      {showImportModal && (
+      {/* 导入弹窗（Portal 覆全屏，高于顶栏与 AI 按钮） */}
+      {showImportModal && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 site-modal-backdrop"
           onClick={() => setShowImportModal(false)}
+          data-testid="consumables-import-modal"
         >
           <div
-            className={`rounded-2xl p-6 max-w-sm w-full border shadow-2xl transition-all ${
+            className={`site-modal-surface rounded-2xl p-6 max-w-sm w-full transition-all ${
               isDragging ? 'border-[var(--home-accent)]' : ''
             }`}
             style={{
-              backgroundColor: 'var(--home-modal-bg)',
-              borderColor: isDragging ? 'var(--home-accent)' : 'var(--home-border-strong)',
+              borderColor: isDragging ? 'var(--home-accent)' : undefined,
             }}
             onClick={e => e.stopPropagation()}
             {...dropProps}
@@ -484,19 +484,19 @@ export default function ConsumablesPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* 帮助弹窗 */}
-      {showHelp && (
+      {/* 帮助弹窗（Portal 覆全屏，高于顶栏与 AI 按钮） */}
+      {showHelp && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 site-modal-backdrop"
           onClick={() => setShowHelp(false)}
+          data-testid="consumables-help-modal"
         >
           <div
-            className="rounded-2xl p-6 max-w-md w-full max-h-[80vh] overflow-y-auto border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-2xl p-6 max-w-md w-full max-h-[80vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <h3 className="text-[var(--home-text-primary)] font-bold text-lg mb-4">使用说明</h3>
@@ -537,7 +537,8 @@ export default function ConsumablesPage() {
               知道了
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Toast */}
@@ -560,7 +561,11 @@ function ItemEditor({ item, onSave, onClose }: {
   const [quantity, setQuantity] = useState(item?.quantity?.toString() || '1');
   const [price, setPrice] = useState(item?.price?.toString() || '0');
   const [category, setCategory] = useState<Category>(item?.category || '日用');
-  const [storageDate, setStorageDate] = useState(item?.storageDate || new Date().toISOString().slice(0, 16));
+  const [storageDate, setStorageDate] = useState(() => {
+    if (item?.storageDate) return item.storageDate;
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
   const [expiryDate, setExpiryDate] = useState(item?.expiryDate || '');
   const [note, setNote] = useState(item?.note || '');
 
@@ -578,16 +583,16 @@ function ItemEditor({ item, onSave, onClose }: {
     });
   }
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 site-modal-backdrop"
       onClick={onClose}
       data-testid="consumables-editor-modal"
     >
       <div
-        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto animate-slide-up border shadow-2xl"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface site-modal-enter w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         <div
@@ -704,6 +709,7 @@ function ItemEditor({ item, onSave, onClose }: {
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

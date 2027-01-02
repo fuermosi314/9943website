@@ -101,7 +101,7 @@ export const tools: Tool[] = [
     category: 'life',
     path: '/tools/simple-note',
     tags: ['日记', '笔记', '记录', '心情', '照片'],
-    keywords: ['日记', '笔记', '记事', '心情', '简单记'],
+    keywords: ['日记', '日记本', '笔记', '记事', '备忘录', '心情', '简单记', 'simple-note'],
   },
   {
     id: 'image-convert',
@@ -116,7 +116,7 @@ export const tools: Tool[] = [
   {
     id: 'image-crop',
     name: '图片裁剪',
-    description: '拖拽框选裁剪图片，自由/1:1/4:3/16:9/9:16 五种比例，导出 PNG/JPG/WebP',
+    description: '拖拽框选裁剪图片，自由/1:1/4:3/16:9/9:16 五种比例，按原图格式导出',
     icon: '✂️',
     category: 'image',
     path: '/tools/image-crop',
@@ -221,7 +221,7 @@ export const tools: Tool[] = [
     category: 'entertainment',
     path: '/tools/wheel',
     tags: ['转盘', '随机', '决策', '娱乐', 'wheel'],
-    keywords: ['选择困难', '帮我决定', '抽签', '随机选择', '纠结', '命运转盘'],
+    keywords: ['选择困难', '帮我决定', '抽签', '抽奖', '今天吃什么', '随机选择', '纠结', '命运转盘'],
   },
   {
     id: 'hook-generator',
@@ -231,7 +231,7 @@ export const tools: Tool[] = [
     category: 'entertainment',
     path: '/tools/hook-generator',
     tags: ['AI', 'hook', '开头', '爆款', '文案', '小红书', '抖音'],
-    keywords: ['标题生成', '文案写作', '自媒体', '短视频文案', '吸引眼球', '写作助手'],
+    keywords: ['标题生成', '爆款标题', '文案写作', '小红书文案', '抖音文案', '自媒体', '短视频文案', '吸引眼球', '写作助手'],
   },
   {
     id: 'earth-cannon',
@@ -241,7 +241,7 @@ export const tools: Tool[] = [
     category: 'entertainment',
     path: '/tools/earth-cannon',
     tags: ['电磁炮', '毁灭', '地球', '游戏', '娱乐'],
-    keywords: ['电磁炮', '毁灭地球', '小游戏', '太空', '汪星人'],
+    keywords: ['电磁炮', '毁灭地球', '小游戏', '解压', '太空', '汪星人'],
   },
   {
     id: 'video-unwatermark',
@@ -271,7 +271,7 @@ export const tools: Tool[] = [
     category: 'life',
     path: '/tools/tianjige',
     tags: ['收纳', '物品管理', '3D', '整理', '查找'],
-    keywords: ['收纳', '物品管理', '找不到东西', '整理', '天机阁'],
+    keywords: ['收纳', '家居收纳', '3d收纳', '物品管理', '找不到东西', '整理', '天机阁', 'tianjige'],
   },
   {
     id: 'consumables',
@@ -280,8 +280,8 @@ export const tools: Tool[] = [
     icon: '📦',
     category: 'life',
     path: '/tools/consumables',
-    tags: ['消耗品', '库存', '记录', '日用品', '补货'],
-    keywords: ['消耗品管理', '库存记录', '日用品', '补货提醒', '消耗品'],
+    tags: ['消耗品', '耗材', '耗知通', 'consumables', '库存', '记录', '日用品', '补货'],
+    keywords: ['耗材', '耗知通', 'consumables', '消耗品', '日用品', '耗材管理', '消耗品管理', '库存记录', '补货提醒', '保质期'],
   },
   {
     id: 'everything',
@@ -301,7 +301,7 @@ export const tools: Tool[] = [
     category: 'website',
     path: '/tools/treesize',
     tags: ['磁盘', '空间', '分析', '大文件', '清理', 'treesize'],
-    keywords: ['磁盘分析', '大文件查找', '磁盘清理', '空间不足', '磁盘满了', '找大文件'],
+    keywords: ['磁盘分析', '大文件查找', '磁盘清理', 'c盘清理', '空间不足', '磁盘满了', '找大文件'],
   },
   {
     id: 'steam',
@@ -321,7 +321,7 @@ export const tools: Tool[] = [
     category: 'website',
     path: '/tools/steampp',
     tags: ['steam', '加速', '工具箱', '网络', '令牌', 'watt'],
-    keywords: ['steam加速', 'steam工具', 'steam社区修复', 'steam商店加速', 'watt toolkit', 'steam++', '令牌管理'],
+    keywords: ['steam加速', 'steam工具', 'steam社区修复', 'steam商店加速', 'watt toolkit', '瓦特工具箱', 'steam++', 'steampp', '令牌管理'],
   },
   {
     id: 'uuremote',
@@ -331,7 +331,7 @@ export const tools: Tool[] = [
     category: 'website',
     path: '/tools/uuremote',
     tags: ['远程控制', '远程桌面', 'uu远程', '网易', '下载', '远程办公'],
-    keywords: ['远程控制', '远程桌面', 'uu远程', '网易uu远程', '远程开机', '文件传输', '无线副屏'],
+    keywords: ['远程控制', '远控', '远程桌面', 'uu远程', '网易uu远程', 'uuremote', '远程开机', '文件传输', '无线副屏'],
   },
   {
     id: 'tbtool',
@@ -353,7 +353,7 @@ export const tools: Tool[] = [
     category: 'dev',
     path: '/tools/online-compiler',
     tags: ['编译器', 'compiler', '在线', '编程', 'python', 'java', 'c++', '开发'],
-    keywords: ['在线编程', '写代码', '运行代码', '代码测试', '学编程', '编程练习'],
+    keywords: ['在线编程', '在线运行', '写代码', '运行代码', '代码测试', '学编程', '编程练习'],
   },
   // ===== 网站工具 =====
   {
@@ -612,14 +612,15 @@ export function searchTools(query: string): Tool[] {
   // 每个工具的匹配分数
   const scored = tools.map((tool) => {
     let score = 0;
+    const id = tool.id.toLowerCase();
     const name = tool.name.toLowerCase();
     const desc = tool.description.toLowerCase();
     const tags = tool.tags.map((t) => t.toLowerCase());
 
-    // 名称匹配（权重最高）
-    if (name === q) score += 100;
-    else if (name.startsWith(q)) score += 80;
-    else if (name.includes(q)) score += 60;
+    // ID 与名称匹配（权重最高）
+    if (name === q || id === q) score += 100;
+    else if (name.startsWith(q) || id.startsWith(q)) score += 80;
+    else if (name.includes(q) || id.includes(q)) score += 60;
 
     // 标签匹配
     for (const tag of tags) {

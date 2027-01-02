@@ -1353,7 +1353,7 @@ WshShell.Run "cmd /c aria2c --enable-rpc --rpc-listen-port=${aria2Port} --rpc-al
             <div className="space-y-2 text-xs text-[var(--home-text-secondary)] leading-relaxed">
               <p>aria2 是一款开源免费的命令行下载工具，支持 HTTP/HTTPS/FTP/BT/磁力链等多种协议，是目前最强大的下载加速方案。</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                <div className="bg-[var(--home-card-bg)] border border-[var(--home-border-subtle)] rounded-lg p-2.5">
+                <div className="bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg p-2.5">
                   <p className="text-[var(--home-accent-ink)] text-xs font-semibold mb-1">核心优势</p>
                   <ul className="space-y-0.5 text-xs text-[var(--home-text-secondary)]">
                     <li>• 本地多线程直连，跑满带宽</li>
@@ -1362,7 +1362,7 @@ WshShell.Run "cmd /c aria2c --enable-rpc --rpc-listen-port=${aria2Port} --rpc-al
                     <li>• 资源占用低（~50MB）</li>
                   </ul>
                 </div>
-                <div className="bg-[var(--home-card-bg)] border border-[var(--home-border-subtle)] rounded-lg p-2.5">
+                <div className="bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg p-2.5">
                   <p className="text-[var(--home-text-primary)] text-xs font-semibold mb-1">vs 浏览器下载</p>
                   <ul className="space-y-0.5 text-xs text-[var(--home-text-secondary)]">
                     <li>• 浏览器：单线程，速度受限</li>
@@ -1506,7 +1506,7 @@ WshShell.Run "cmd /c aria2c --enable-rpc --rpc-listen-port=${aria2Port} --rpc-al
                             )}
                           </div>
                           {/* macOS / Linux */}
-                          <div className="p-2.5 bg-[var(--home-card-bg)] border border-[var(--home-border-subtle)] rounded-lg">
+                          <div className="p-2.5 bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] rounded-lg">
                             <p className="text-xs text-[var(--home-text-secondary)] mb-1">macOS / Linux 用户：</p>
                             <code className="text-xs text-[var(--home-accent-ink)]">brew install aria2</code>
                             <span className="text-xs text-[var(--home-text-secondary)]"> 或 </span>

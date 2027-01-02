@@ -142,20 +142,13 @@ export default function CategorySelector({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center backdrop-blur-sm p-0 sm:p-4"
-            style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+            className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center p-0 sm:p-4 site-modal-backdrop"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeManager();
             }}
           >
             <div
-              className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[82vh] flex flex-col overflow-hidden backdrop-blur-2xl"
-              style={{
-                background: 'var(--home-modal-bg)',
-                border: '1px solid var(--home-glass-border)',
-                boxShadow: 'var(--home-card-shadow-hover)',
-                color: 'var(--home-text-primary)',
-              }}
+              className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[82vh] flex flex-col overflow-hidden"
             >
               <div
                 className="px-4 py-3.5 border-b flex items-center justify-between shrink-0"

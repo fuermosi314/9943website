@@ -87,8 +87,8 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
   },
   'image-crop': {
     shortDesc: '自由与五种经典比例拖拽裁图',
-    detailDesc: '支持自由框选及 1:1、4:3、16:9、9:16 比例裁剪，导出 PNG、JPG 或 WebP。',
-    highlights: ['五种比例', '拖拽框选', '多格式导出'],
+    detailDesc: '支持自由框选及 1:1、4:3、16:9、9:16 比例裁剪，按原图格式本地导出。',
+    highlights: ['五种比例', '拖拽框选', '原图格式'],
     isExternalOrApp: false,
   },
   'image-resize': {
@@ -193,7 +193,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['毫秒检索', '极低占用', '官方镜像'],
     isExternalOrApp: true,
     nativeBrandId: 'everything',
-    nativeImageSrc: '/site-icons/everything.ico',
+    nativeImageSrc: '/site-icons/everything.png',
   },
   treesize: {
     shortDesc: '可视化扫描磁盘空间定位大文件',
@@ -201,7 +201,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['磁盘分析', '定位大文件', '清理助手'],
     isExternalOrApp: true,
     nativeBrandId: 'treesize',
-    nativeImageSrc: '/site-icons/treesize.ico',
+    nativeImageSrc: '/site-icons/treesize.svg',
   },
   steam: {
     shortDesc: 'Steam 官方客户端多平台下载页',
@@ -209,7 +209,7 @@ export const HOME_TOOL_META: Record<string, HomeToolMeta> = {
     highlights: ['官方直链', '三端支持', '游戏平台'],
     isExternalOrApp: true,
     nativeBrandId: 'steam',
-    nativeImageSrc: '/site-icons/steam.png',
+    nativeImageSrc: '/site-icons/steam.svg',
   },
   steampp: {
     shortDesc: '开源 Steam 社区加速与令牌工具箱',
@@ -417,4 +417,18 @@ export function getHomeToolMeta(tool: Tool): HomeToolMeta {
 
 export function hasNativeIcon(meta: HomeToolMeta): boolean {
   return Boolean(meta.nativeBrandId || meta.nativeImageSrc);
+}
+
+/** 收集全部已本地化的 `/site-icons/*` 静态图标路径（去重，供首页空闲期静默预加载） */
+export function getLocalSiteIconUrls(): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const meta of Object.values(HOME_TOOL_META)) {
+    const src = meta.nativeImageSrc;
+    if (src && src.startsWith('/site-icons/') && !seen.has(src)) {
+      seen.add(src);
+      urls.push(src);
+    }
+  }
+  return urls;
 }

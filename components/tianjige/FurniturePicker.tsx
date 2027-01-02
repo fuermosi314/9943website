@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { FurnitureType } from '@/lib/tianjige-db';
 import { FURNITURE_DEFAULTS } from './FurnitureRenderer';
 
@@ -293,18 +294,16 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
       .filter(g => g.types.length > 0);
   }, [activeTab, displayTypes, searchQuery]);
 
-  if (!show) return null;
+  if (!show || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="site-modal-backdrop fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4"
       onClick={onClose}
     >
       <style>{`.furniture-picker-tabs::-webkit-scrollbar{display:none}`}</style>
       <div
-        className="rounded-t-2xl sm:rounded-2xl border w-full sm:max-w-lg max-h-[80vh] sm:max-h-[75vh] overflow-y-auto p-4 shadow-2xl"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[80vh] sm:max-h-[75vh] overflow-y-auto p-4"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex justify-between items-center mb-4">
@@ -529,6 +528,7 @@ export default function FurniturePicker({ show, currentSceneName, onClose, onAdd
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 const STEPS = [
   { title: '欢迎使用天机阁', desc: '3D 家居物品整理工具，帮你记录所有物品的存放位置' },
@@ -19,18 +20,16 @@ export default function FirstGuide() {
     }
   }, []);
 
-  if (!show) return null;
+  if (!show || typeof document === 'undefined') return null;
 
   const isLast = step === STEPS.length - 1;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center backdrop-blur-sm p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="fixed inset-0 z-[105] flex items-center justify-center p-4 site-modal-backdrop"
     >
       <div
-        className="rounded-2xl max-w-sm w-full border shadow-2xl p-6 text-center"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface rounded-2xl max-w-sm w-full p-6 text-center"
       >
         <div className="text-3xl mb-3">{['🏠', '🛋️', '📦', '🔍'][step]}</div>
         <h3 className="text-[var(--home-text-primary)] text-lg font-bold mb-2">{STEPS[step].title}</h3>
@@ -72,6 +71,7 @@ export default function FirstGuide() {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

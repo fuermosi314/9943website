@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { HistoryRecord, PLATFORMS, CONTENT_TYPES } from '@/lib/types';
 import { getHistory, getFavorites, toggleFavorite, deleteHistory } from '@/lib/storage';
 
@@ -69,21 +70,16 @@ export default function HistoryPanel({ onSelect, refreshKey }: Props) {
     );
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex justify-end">
       <div
-        className="absolute inset-0"
-        style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+        className="absolute inset-0 site-modal-backdrop"
         onClick={() => setIsOpen(false)}
       />
       <div
-        className="relative w-full md:w-96 border-l z-10 flex flex-col animate-slide-in shadow-2xl"
-        style={{
-          backgroundColor: 'var(--home-modal-bg)',
-          borderColor: 'var(--home-border-strong)',
-          backdropFilter: 'blur(22px)',
-          WebkitBackdropFilter: 'blur(22px)',
-        }}
+        className="site-modal-surface relative w-full md:w-96 border-l z-10 flex flex-col animate-slide-in"
       >
         {/* Header */}
         <div
@@ -181,6 +177,7 @@ export default function HistoryPanel({ onSelect, refreshKey }: Props) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

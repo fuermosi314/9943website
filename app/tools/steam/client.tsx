@@ -37,7 +37,7 @@ export default function SteamPage() {
             data-testid="tool-hero-icon"
             data-icon-kind="native-image"
           >
-            <img src="/site-icons/steam.png" alt="Steam" className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm" />
+            <img src="/site-icons/steam.svg" alt="Steam" className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm" />
           </div>
           <h2 className="text-2xl font-bold text-[var(--home-text-primary)] mb-2">Steam 客户端下载</h2>
           <p className="text-[var(--home-text-secondary)] text-sm">全球最大游戏平台，畅享海量游戏</p>

@@ -35,6 +35,11 @@ import {
   setToolFavorites,
   TOOL_FAVORITES_EVENT,
 } from '@/lib/storage';
+import {
+  clearHomeReturnState,
+  readHomeReturnState,
+  saveHomeReturnState,
+} from '@/lib/home-return-state';
 import { useSiteTheme } from '@/components/SiteThemeProvider';
 import TechTitle from '@/components/TechTitle';
 import {
@@ -53,6 +58,7 @@ import HomeSettingsPanel, {
 import HomeThemeToggle from './HomeThemeToggle';
 import HomeToolCard from './HomeToolCard';
 import { searchHomeTools } from './homeSearch';
+import { getLocalSiteIconUrls } from './homeToolMeta';
 import {
   computeSolarAtmosphere,
   type SolarAtmosphereSnapshot,
@@ -64,17 +70,12 @@ interface HomeToast {
   title: string;
 }
 
-interface HomeReturnState {
-  category: string;
-  toolCategory?: string;
-  searchQuery?: string;
-  scrollY?: number;
-  savedAt: number;
-}
-
 const FAV_SORT_HINT_KEY = '9943-fav-sort-hint-seen';
-const RETURN_STATE_KEY = '9943-home-return-state';
-const RETURN_STATE_TTL_MS = 30 * 60 * 1000;
+
+// 模块级已预加载图标去重集合与在途引用池，防止重挂或切分类时重复发起请求，也避免 GC 中断加载
+const PRELOADED_SITE_ICONS = new Set<string>();
+const IN_FLIGHT_PRELOAD_IMAGES = new Set<HTMLImageElement>();
+const ICON_PRELOAD_BATCH_SIZE = 6;
 
 const VALID_TOOL_ID_SET = new Set(tools.map((t) => t.id));
 
@@ -226,6 +227,8 @@ export default function HomeShowcase() {
   const preSearchStateRef = useRef<{ category: string; scrollY: number } | null>(null);
   const searchQueryRef = useRef<string>(searchQuery);
   searchQueryRef.current = searchQuery;
+  const prevSearchParamsKeyRef = useRef<string | null>(null);
+  const lastSelfReplacedSearchRef = useRef<string | null>(null);
 
   // Drag-sort refs
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -260,6 +263,74 @@ export default function HomeShowcase() {
     };
   }, []);
 
+  // 首屏渲染后空闲期分批静默预加载全部 28 个本地 /site-icons/* 原生图标，消除桌面首次悬停闪烁
+  useEffect(() => {
+    const pending = getLocalSiteIconUrls().filter(
+      (src) => !PRELOADED_SITE_ICONS.has(src)
+    );
+    if (pending.length === 0) return undefined;
+
+    let cancelled = false;
+    let cursor = 0;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+
+    const win = window as Window & {
+      requestIdleCallback?: (
+        cb: (deadline: { didTimeout: boolean; timeRemaining: () => number }) => void,
+        opts?: { timeout: number }
+      ) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const scheduleNext = (initial: boolean) => {
+      if (cancelled || cursor >= pending.length) return;
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(runBatch, { timeout: initial ? 2000 : 2500 });
+      } else {
+        timerId = window.setTimeout(runBatch, initial ? 600 : 120);
+      }
+    };
+
+    const runBatch = () => {
+      idleId = null;
+      timerId = null;
+      if (cancelled) return;
+
+      const end = Math.min(cursor + ICON_PRELOAD_BATCH_SIZE, pending.length);
+      for (let i = cursor; i < end; i++) {
+        const src = pending[i];
+        if (PRELOADED_SITE_ICONS.has(src)) continue;
+        PRELOADED_SITE_ICONS.add(src);
+        const img = new window.Image();
+        img.decoding = 'async';
+        IN_FLIGHT_PRELOAD_IMAGES.add(img);
+        const release = () => {
+          IN_FLIGHT_PRELOAD_IMAGES.delete(img);
+        };
+        img.onload = release;
+        img.onerror = release;
+        img.src = src;
+      }
+      cursor = end;
+      if (cursor < pending.length) {
+        scheduleNext(false);
+      }
+    };
+
+    scheduleNext(true);
+
+    return () => {
+      cancelled = true;
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
+
   // Hydrate favorites/history, solar snapshot & return state
   useEffect(() => {
     refreshStorageData();
@@ -273,6 +344,15 @@ export default function HomeShowcase() {
 
     // Restore return state from sessionStorage respecting URL ?category= / ?from=search & 30min TTL
     let clearReturnTimer: ReturnType<typeof setTimeout> | null = null;
+    const scrollTimers: Array<ReturnType<typeof setTimeout>> = [];
+    let scrollRaf1: number | null = null;
+    let scrollRaf2: number | null = null;
+    let userInteractedWithScroll = false;
+
+    const markUserScrolled = () => {
+      userInteractedWithScroll = true;
+    };
+
     const urlParamsOnMount = new URLSearchParams(window.location.search);
     const urlFromOnMount = urlParamsOnMount.get('from');
     const isExplicitSearchReturn = urlFromOnMount === 'search';
@@ -288,8 +368,12 @@ export default function HomeShowcase() {
         if (restoreCat && restoreCat !== 'all' && !url.searchParams.has('category')) {
           url.searchParams.set('category', restoreCat);
           changed = true;
+        } else if (restoreCat === 'all' && url.searchParams.has('category')) {
+          url.searchParams.delete('category');
+          changed = true;
         }
         if (changed) {
+          lastSelfReplacedSearchRef.current = url.search.replace(/^\?/, '');
           window.history.replaceState(
             null,
             '',
@@ -301,95 +385,95 @@ export default function HomeShowcase() {
       }
     };
 
-    try {
-      const rawReturn = window.sessionStorage.getItem(RETURN_STATE_KEY);
-      if (rawReturn) {
-        const parsed = JSON.parse(rawReturn) as Partial<HomeReturnState>;
-        const now = Date.now();
-        const isFresh =
-          typeof parsed.savedAt === 'number' &&
-          now - parsed.savedAt >= 0 &&
-          now - parsed.savedAt <= RETURN_STATE_TTL_MS;
-
-        if (!isFresh) {
-          window.sessionStorage.removeItem(RETURN_STATE_KEY);
-          if (isExplicitSearchReturn) cleanSearchReturnQueryParam();
-        } else {
-          const urlCatRaw = urlParamsOnMount.get('category');
-          const urlCat =
-            urlCatRaw && VALID_CATEGORY_SET.has(urlCatRaw) ? urlCatRaw : null;
-          const savedCat =
-            parsed.category && VALID_CATEGORY_SET.has(parsed.category)
-              ? parsed.category
-              : 'all';
-          const savedQuery =
-            typeof parsed.searchQuery === 'string' ? parsed.searchQuery.trim() : '';
-          const hasSearchReturn = savedQuery.length > 0;
-          const isSearchReturnLoop =
-            hasSearchReturn &&
-            (isExplicitSearchReturn ||
-              !urlCat ||
-              urlCat === savedCat ||
-              urlCat === parsed.toolCategory);
-
-          const shouldApply =
-            isExplicitSearchReturn || !urlCat || urlCat === savedCat || isSearchReturnLoop;
-
-          if (shouldApply) {
-            if (!urlCat) {
-              setActiveCategory(savedCat);
-              cleanSearchReturnQueryParam(savedCat);
-            } else if (isSearchReturnLoop && urlCat !== savedCat) {
-              setActiveCategory(savedCat);
-              preSearchStateRef.current = {
-                category: savedCat,
-                scrollY: typeof parsed.scrollY === 'number' ? parsed.scrollY : 0,
-              };
-              if (isExplicitSearchReturn) cleanSearchReturnQueryParam();
-            } else if (isExplicitSearchReturn) {
-              cleanSearchReturnQueryParam();
-            }
-
-            if (hasSearchReturn) {
-              preSearchStateRef.current = {
-                category: savedCat,
-                scrollY: typeof parsed.scrollY === 'number' ? parsed.scrollY : 0,
-              };
-              setSearchQuery(parsed.searchQuery as string);
-            }
-
-            if (typeof parsed.scrollY === 'number' && parsed.scrollY > 0) {
-              const targetY = parsed.scrollY;
-              requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                  window.scrollTo({ top: targetY, behavior: 'instant' });
-                });
-              });
-            }
-
-            // Delay removal slightly so React 18 StrictMode double-mount reads the same state cleanly
-            clearReturnTimer = setTimeout(() => {
-              try {
-                window.sessionStorage.removeItem(RETURN_STATE_KEY);
-              } catch {
-                // ignore storage error
-              }
-            }, 450);
-          } else {
-            // User directly visited a URL with a different ?category=: strictly obey URL
-            window.sessionStorage.removeItem(RETURN_STATE_KEY);
-          }
+    const scheduleScrollRestore = (targetY: number) => {
+      if (targetY <= 0) return;
+      const applyScroll = () => {
+        if (userInteractedWithScroll) return;
+        if (Math.abs(window.scrollY - targetY) > 6) {
+          window.scrollTo({ top: targetY, behavior: 'instant' });
         }
-      } else if (isExplicitSearchReturn) {
-        cleanSearchReturnQueryParam();
+      };
+
+      window.addEventListener('wheel', markUserScrolled, { passive: true, once: true });
+      window.addEventListener('touchstart', markUserScrolled, { passive: true, once: true });
+      window.addEventListener('pointerdown', markUserScrolled, { passive: true, once: true });
+      window.addEventListener('keydown', markUserScrolled, { passive: true, once: true });
+
+      scrollRaf1 = requestAnimationFrame(() => {
+        scrollRaf1 = null;
+        scrollRaf2 = requestAnimationFrame(() => {
+          scrollRaf2 = null;
+          applyScroll();
+        });
+      });
+
+      // 兼容 Next.js App Router 返回过渡与 CardTransitionOverlay 淡出期间的二次布局稳定
+      for (const delay of [120, 260]) {
+        scrollTimers.push(setTimeout(applyScroll, delay));
       }
-    } catch {
-      try {
-        window.sessionStorage.removeItem(RETURN_STATE_KEY);
-      } catch {
-        // ignore
+    };
+
+    const parsed = readHomeReturnState();
+    if (parsed) {
+      const urlCatRaw = urlParamsOnMount.get('category');
+      const urlCat =
+        urlCatRaw && VALID_CATEGORY_SET.has(urlCatRaw) ? urlCatRaw : null;
+      const savedCat = VALID_CATEGORY_SET.has(parsed.category)
+        ? parsed.category
+        : 'all';
+      const savedQuery = (parsed.searchQuery ?? '').trim();
+      const hasSearchReturn = savedQuery.length > 0;
+      const isSearchReturnLoop =
+        hasSearchReturn &&
+        (isExplicitSearchReturn ||
+          !urlCat ||
+          urlCat === savedCat ||
+          urlCat === parsed.toolCategory);
+
+      const shouldApply =
+        isExplicitSearchReturn || !urlCat || urlCat === savedCat || isSearchReturnLoop;
+
+      if (shouldApply) {
+        if (!urlCat) {
+          setActiveCategory(savedCat);
+          cleanSearchReturnQueryParam(savedCat);
+        } else if (isSearchReturnLoop && urlCat !== savedCat) {
+          setActiveCategory(savedCat);
+          if (isExplicitSearchReturn) cleanSearchReturnQueryParam(savedCat);
+        } else if (isExplicitSearchReturn) {
+          cleanSearchReturnQueryParam();
+        }
+
+        if (hasSearchReturn) {
+          preSearchStateRef.current = {
+            category: savedCat,
+            scrollY:
+              typeof parsed.preSearchScrollY === 'number'
+                ? parsed.preSearchScrollY
+                : 0,
+          };
+          searchQueryRef.current = parsed.searchQuery as string;
+          setSearchQuery(parsed.searchQuery as string);
+        } else {
+          preSearchStateRef.current = null;
+          searchQueryRef.current = '';
+          setSearchQuery('');
+        }
+
+        if (typeof parsed.scrollY === 'number' && parsed.scrollY > 0) {
+          scheduleScrollRestore(parsed.scrollY);
+        }
+
+        // 略微延迟清理，兼容 React 18 StrictMode 双挂载与浏览器返回时序
+        clearReturnTimer = setTimeout(() => {
+          clearHomeReturnState();
+        }, 520);
+      } else {
+        // 用户直接访问与来源不同的 ?category= URL：严格遵循 URL 并清理过期返回态
+        clearHomeReturnState();
       }
-      if (isExplicitSearchReturn) cleanSearchReturnQueryParam();
+    } else if (isExplicitSearchReturn) {
+      cleanSearchReturnQueryParam();
     }
 
     const onVisibilityOrFocus = () => {
@@ -409,6 +493,13 @@ export default function HomeShowcase() {
     window.addEventListener('storage', onStorageSync);
     return () => {
       if (clearReturnTimer) clearTimeout(clearReturnTimer);
+      for (const timer of scrollTimers) clearTimeout(timer);
+      if (scrollRaf1 !== null) cancelAnimationFrame(scrollRaf1);
+      if (scrollRaf2 !== null) cancelAnimationFrame(scrollRaf2);
+      window.removeEventListener('wheel', markUserScrolled);
+      window.removeEventListener('touchstart', markUserScrolled);
+      window.removeEventListener('pointerdown', markUserScrolled);
+      window.removeEventListener('keydown', markUserScrolled);
       window.removeEventListener('focus', onVisibilityOrFocus);
       document.removeEventListener('visibilitychange', onVisibilityOrFocus);
       window.removeEventListener(TOOL_FAVORITES_EVENT, onFavoritesSync);
@@ -416,11 +507,35 @@ export default function HomeShowcase() {
     };
   }, [refreshStorageData]);
 
-  // Keep URL ?category= changes (e.g. client-side navigation back to /?category=xxx) synced
+  // Keep URL ?category= changes synced while strictly guaranteeing searchQuery / activeCategory / grid consistency
   useEffect(() => {
+    const currentKey = searchParams.toString();
+    if (prevSearchParamsKeyRef.current === null) {
+      prevSearchParamsKeyRef.current = currentKey;
+      return;
+    }
+    if (prevSearchParamsKeyRef.current === currentKey) return;
+    prevSearchParamsKeyRef.current = currentKey;
+
+    if (
+      lastSelfReplacedSearchRef.current !== null &&
+      currentKey === lastSelfReplacedSearchRef.current
+    ) {
+      lastSelfReplacedSearchRef.current = null;
+      return;
+    }
+    lastSelfReplacedSearchRef.current = null;
+
+    if (searchParams.get('from') === 'search') return;
+
     const paramCat = searchParams.get('category');
-    if (paramCat && VALID_CATEGORY_SET.has(paramCat)) {
-      setActiveCategory(paramCat);
+    const nextCat =
+      paramCat && VALID_CATEGORY_SET.has(paramCat) ? paramCat : 'all';
+    setActiveCategory(nextCat);
+    if (searchQueryRef.current.trim().length > 0) {
+      preSearchStateRef.current = null;
+      searchQueryRef.current = '';
+      setSearchQuery('');
     }
   }, [searchParams]);
 
@@ -870,18 +985,14 @@ export default function HomeShowcase() {
 
       // Persist return state for all internal routes (including /tools/site/[slug]), skip direct external links & new tabs
       if (!isDirectExternal && !openInNewTab) {
-        try {
-          const payload: HomeReturnState = {
-            category: activeCategory,
-            toolCategory: tool.category,
-            searchQuery: searchQueryRef.current,
-            scrollY: getCurrentScrollY(),
-            savedAt: Date.now(),
-          };
-          window.sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify(payload));
-        } catch {
-          // ignore sessionStorage error
-        }
+        saveHomeReturnState({
+          category: activeCategory,
+          toolCategory: tool.category,
+          targetPath: tool.path,
+          searchQuery: searchQueryRef.current,
+          scrollY: getCurrentScrollY(),
+          preSearchScrollY: preSearchStateRef.current?.scrollY,
+        });
       }
 
       if (openInNewTab) {
@@ -936,8 +1047,10 @@ export default function HomeShowcase() {
   const syncCategoryToUrl = useCallback((catId: string) => {
     try {
       const url = new URL(window.location.href);
+      url.searchParams.delete('from');
       if (catId === 'all') url.searchParams.delete('category');
       else url.searchParams.set('category', catId);
+      lastSelfReplacedSearchRef.current = url.search.replace(/^\?/, '');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {
       // ignore history errors

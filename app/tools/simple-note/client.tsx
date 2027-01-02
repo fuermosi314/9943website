@@ -2,12 +2,13 @@
 import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import ToolShell from '@/components/ToolShell';
 import { useFileUpload } from '@/lib/useFileUpload';
 import {
   type DiaryEntry, type Mood,
   addEntry, updateEntry, deleteEntry,
-  getEntriesByDate, getAllDatesWithEntries, getAllEntries,
+  getAllDatesWithEntries, getAllEntries,
   addPhoto, getPhoto, deletePhotosByEntryId,
   generateThumbnail,
   exportAllData, importAllData,
@@ -21,9 +22,43 @@ function genId(): string {
   });
 }
 
+function getLocalDateStr(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function parseLocalDateParts(dateStr: string): { year: number; month: number; day: number } | null {
+  const trimmed = dateStr.trim();
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return { year, month, day };
+    }
+  }
+  // 无损兼容历史记录中可能含时区/时间的 ISO 日期串，不改写原始 IndexedDB 数据
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return {
+      year: parsed.getFullYear(),
+      month: parsed.getMonth() + 1,
+      day: parsed.getDate(),
+    };
+  }
+  return null;
+}
+
+function normalizeDateKey(dateStr: string): string {
+  const parts = parseLocalDateParts(dateStr);
+  if (!parts) return dateStr;
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
 function formatDate(date: string) {
-  const d = new Date(date);
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  const parts = parseLocalDateParts(date);
+  if (!parts) return date;
+  return `${parts.year}年${parts.month}月${parts.day}日`;
 }
 
 function formatTime(ts: number) {
@@ -32,6 +67,7 @@ function formatTime(ts: number) {
 
 function CalendarPanel({
   selectedDate,
+  todayDate,
   onSelectDate,
   calendarMonth,
   onChangeMonth,
@@ -39,6 +75,7 @@ function CalendarPanel({
   className = '',
 }: {
   selectedDate: string;
+  todayDate: string;
   onSelectDate: (date: string) => void;
   calendarMonth: { year: number; month: number };
   onChangeMonth: (ym: { year: number; month: number }) => void;
@@ -87,7 +124,7 @@ function CalendarPanel({
           const dateStr = toStr(d);
           const isSelected = dateStr === selectedDate;
           const hasEntry = datesWithEntries.has(dateStr);
-          const isToday = dateStr === new Date().toISOString().slice(0, 10);
+          const isToday = dateStr === todayDate;
           return (
             <button
               type="button"
@@ -102,8 +139,15 @@ function CalendarPanel({
               }`}
             >
               {d}
-              {hasEntry && !isSelected && (
-                <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[var(--home-accent)]" />
+              {hasEntry && (
+                <span
+                  data-testid={`calendar-dot-${dateStr}`}
+                  className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full ${
+                    isSelected
+                      ? 'bg-[var(--home-btn-primary-fg)]'
+                      : 'bg-[var(--home-accent)]'
+                  }`}
+                />
               )}
             </button>
           );
@@ -180,9 +224,10 @@ function EntryList({
   onPhotoClick: (photoId: string) => void;
   filterDate?: string | null;
 }) {
-  // 按日期分组
+  // 按本地标准化日期分组（兼容历史数据格式，不修改原库记录）
   const grouped = entries.reduce<Record<string, DiaryEntry[]>>((acc, entry) => {
-    (acc[entry.date] ??= []).push(entry);
+    const key = normalizeDateKey(entry.date);
+    (acc[key] ??= []).push(entry);
     return acc;
   }, {});
 
@@ -190,7 +235,8 @@ function EntryList({
   const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
 
   // 如果有筛选日期，只显示该日期
-  const datesToShow = filterDate ? [filterDate] : sortedDates;
+  const normalizedFilter = filterDate ? normalizeDateKey(filterDate) : null;
+  const datesToShow = normalizedFilter ? [normalizedFilter] : sortedDates;
 
   if (entries.length === 0) {
     return (
@@ -325,7 +371,7 @@ function EntryEditor({
   const draftKey = `simple-note-draft-${entry?.id || 'new'}`;
 
   // 初始值不读草稿（渲染期读 localStorage 会导致 hydration 首帧不一致），草稿在下方 effect 中恢复
-  const [date, setDate] = useState(entry ? entry.date : selectedDate);
+  const [date, setDate] = useState(() => normalizeDateKey(entry ? entry.date : selectedDate));
   const [mood, setMood] = useState<Mood>(entry ? entry.mood || '😊' : '😊');
   const [content, setContent] = useState(entry ? entry.content || '' : '');
   const [photos, setPhotos] = useState<{ id: string; thumbnail: string; blob?: Blob; width: number; height: number }[]>(
@@ -336,15 +382,23 @@ function EntryEditor({
   const [hasDraft, setHasDraft] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 检查是否有草稿并恢复（仅新建时；effect 中读取避免 hydration 首帧不一致）
+  // 检查是否有草稿并恢复（仅新建且草稿包含真实内容/非默认心情时；避免空草稿的旧日期覆盖今天）
   useEffect(() => {
     if (!entry) {
       try {
         const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
-        if (draft?.content || draft?.mood) setHasDraft(true);
-        if (draft?.date) setDate(draft.date);
-        if (draft?.mood) setMood(draft.mood);
-        if (typeof draft?.content === 'string') setContent(draft.content);
+        const hasRealDraft = Boolean(
+          (typeof draft?.content === 'string' && draft.content.trim().length > 0) ||
+          (typeof draft?.mood === 'string' && draft.mood.trim().length > 0 && draft.mood !== '😊')
+        );
+        if (hasRealDraft) {
+          setHasDraft(true);
+          if (draft?.date) setDate(normalizeDateKey(draft.date));
+          if (draft?.mood) setMood(draft.mood);
+          if (typeof draft?.content === 'string') setContent(draft.content);
+        } else if (draft) {
+          localStorage.removeItem(draftKey);
+        }
       } catch {}
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -353,8 +407,10 @@ function EntryEditor({
   useEffect(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
-      if (content || mood !== '😊') {
-        localStorage.setItem(draftKey, JSON.stringify({ date, mood, content }));
+      if (content.trim() || mood !== '😊') {
+        localStorage.setItem(draftKey, JSON.stringify({ date: normalizeDateKey(date), mood, content }));
+      } else {
+        localStorage.removeItem(draftKey);
       }
     }, 1000);
     return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
@@ -403,9 +459,10 @@ function EntryEditor({
     if (saving) return;
     setSaving(true);
     const now = Date.now();
+    const safeDate = normalizeDateKey(date) || getLocalDateStr();
     const diaryEntry: DiaryEntry = {
       id: entry?.id || genId(),
-      date,
+      date: safeDate,
       content,
       mood,
       photos: photos.map(p => ({ id: p.id, thumbnail: p.thumbnail, width: p.width, height: p.height })),
@@ -418,15 +475,18 @@ function EntryEditor({
     })));
   }, [date, content, mood, photos, entry, saving, onSave, clearDraft]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       ref={editorRef}
       onPaste={handlePaste}
-      className="fixed inset-0 z-50 flex flex-col"
+      data-testid="simple-note-editor"
+      className="fixed inset-0 z-[100] flex flex-col"
       style={{ backgroundColor: 'var(--home-bg)', color: 'var(--home-text-primary)' }}
     >
       <div
-        className="flex items-center justify-between px-4 py-3 border-b safe-area-top"
+        className="border-b safe-area-top shrink-0"
         style={{
           background: 'var(--home-glass-bg)',
           backdropFilter: 'blur(20px)',
@@ -434,31 +494,44 @@ function EntryEditor({
           borderColor: 'var(--home-divider)',
         }}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] text-sm cursor-pointer"
-        >
-          取消
-        </button>
-        <span className="text-[var(--home-text-primary)] text-sm font-semibold">{entry ? '编辑日记' : '新建日记'}</span>
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="text-[var(--home-accent-ink)] hover:opacity-80 text-sm font-bold disabled:opacity-50 cursor-pointer"
-        >
-          {saving ? '保存中...' : '保存'}
-        </button>
+        <div className="flex items-center justify-between px-4 sm:px-6 h-14 sm:h-16">
+          <button
+            type="button"
+            onClick={onClose}
+            data-testid="simple-note-top-cancel"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors cursor-pointer"
+            style={{
+              backgroundColor: 'var(--home-input-bg)',
+              border: '1px solid var(--home-border-subtle)',
+              color: 'var(--home-text-secondary)',
+            }}
+          >
+            取消
+          </button>
+          <span className="text-[var(--home-text-primary)] text-sm sm:text-base font-semibold">{entry ? '编辑日记' : '新建日记'}</span>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            data-testid="simple-note-top-save"
+            className="min-h-[38px] px-4 py-1.5 rounded-full text-sm font-bold transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--home-btn-primary-bg)',
+              color: 'var(--home-btn-primary-fg)',
+            }}
+          >
+            {saving ? '保存中...' : '保存'}
+          </button>
+        </div>
       </div>
 
       {hasDraft && (
-        <div className="px-4 py-1.5 bg-[var(--home-tag-bg)] border-b border-[var(--home-tag-border)] text-[var(--home-tag-ink)] text-xs text-center">
+        <div className="px-4 py-1.5 bg-[var(--home-tag-bg)] border-b border-[var(--home-tag-border)] text-[var(--home-tag-ink)] text-xs text-center shrink-0">
           已自动恢复上次未保存的草稿
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4 max-w-2xl w-full mx-auto space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 max-w-2xl w-full mx-auto space-y-4">
         <div>
           <label className="text-[var(--home-text-secondary)] text-xs mb-1.5 block font-medium">日期</label>
           <div className="site-focus-shell rounded-xl bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)]">
@@ -504,26 +577,53 @@ function EntryEditor({
         </div>
       </div>
 
-      {entry && (
-        <div className="p-4 border-t max-w-2xl w-full mx-auto" style={{ borderColor: 'var(--home-divider)' }}>
+      {/* 底部统一操作栏（新建与编辑态均常驻，双主题清晰可见） */}
+      <div
+        className="border-t safe-area-bottom shrink-0"
+        style={{
+          background: 'var(--home-glass-bg)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderColor: 'var(--home-divider)',
+        }}
+      >
+        <div className="max-w-2xl w-full mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+          {entry && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              data-testid="simple-note-editor-delete"
+              className="px-4 py-2.5 rounded-xl border border-[var(--home-error-border)] bg-[var(--home-error-bg)] text-[var(--home-error-ink)] text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+            >
+              删除
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setShowDeleteConfirm(true)}
-            className="w-full py-2.5 rounded-xl border border-[var(--home-error-border)] bg-[var(--home-error-bg)] text-[var(--home-error-ink)] text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
+            onClick={onClose}
+            data-testid="simple-note-editor-cancel"
+            className="flex-1 sm:flex-none sm:px-6 py-2.5 rounded-xl bg-[var(--home-input-bg)] border border-[var(--home-border-subtle)] text-[var(--home-text-primary)] text-sm font-medium hover:border-[var(--home-accent)] transition-colors cursor-pointer sm:ml-auto"
           >
-            删除日记
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            data-testid="simple-note-editor-save"
+            className="flex-1 sm:flex-none sm:px-8 py-2.5 rounded-xl bg-[var(--home-btn-primary-bg)] text-[var(--home-btn-primary-fg)] text-sm font-bold hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+          >
+            {saving ? '保存中...' : '保存日记'}
           </button>
         </div>
-      )}
+      </div>
 
       {showDeleteConfirm && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="site-modal-backdrop fixed inset-0 z-[110] flex items-center justify-center p-4"
         >
           <div
-            className="rounded-2xl p-6 max-w-sm w-full border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-2xl p-6 max-w-sm w-full"
           >
             <p className="text-[var(--home-text-primary)] text-sm font-medium mb-4">确定要删除这条日记吗？</p>
             <div className="flex gap-3">
@@ -545,7 +645,8 @@ function EntryEditor({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -571,11 +672,11 @@ function PhotoViewer({
     return () => { if (revoke) URL.revokeObjectURL(revoke); };
   }, [photoId]);
 
-  if (!url) return null;
+  if (!url || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[105] flex items-center justify-center p-4"
       style={{ backgroundColor: 'rgba(10, 15, 28, 0.86)' }}
       onClick={onClose}
     >
@@ -589,16 +690,14 @@ function PhotoViewer({
       >
         ×
       </button>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 export default function SimpleNotePage() {
   useToolHistory('simple-note');
-  const [selectedDate] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  });
+  const [todayDate, setTodayDate] = useState(() => getLocalDateStr());
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -613,18 +712,43 @@ export default function SimpleNotePage() {
   const [showHelp, setShowHelp] = useState(false);
   const [filterDate, setFilterDate] = useState<string | null>(null);
 
+  // 客户端挂起及跨午夜切回标签页时，同步真实本地日期，避免 SSR 时区差或隔夜停留在昨天
+  useEffect(() => {
+    const syncLocalToday = () => {
+      const now = new Date();
+      const localToday = getLocalDateStr(now);
+      setTodayDate((prev) => {
+        if (prev !== localToday) {
+          setCalendarMonth({ year: now.getFullYear(), month: now.getMonth() });
+          return localToday;
+        }
+        return prev;
+      });
+    };
+    syncLocalToday();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncLocalToday();
+    };
+    window.addEventListener('focus', syncLocalToday);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', syncLocalToday);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   const loadDatesWithEntries = useCallback(async () => {
     const dates = await getAllDatesWithEntries();
-    setDatesWithEntries(new Set(dates));
+    setDatesWithEntries(new Set(dates.map(normalizeDateKey)));
   }, []);
 
   const loadEntries = useCallback(async () => {
+    const all = await getAllEntries();
     if (filterDate) {
-      const result = await getEntriesByDate(filterDate);
-      setEntries(result);
+      const targetKey = normalizeDateKey(filterDate);
+      setEntries(all.filter((e) => normalizeDateKey(e.date) === targetKey));
     } else {
-      const result = await getAllEntries();
-      setEntries(result);
+      setEntries(all);
     }
   }, [filterDate]);
 
@@ -679,7 +803,7 @@ export default function SimpleNotePage() {
     try {
       const data = await exportAllData();
       const blob = new Blob([data], { type: 'application/json' });
-      const fileName = `简单记备份-${new Date().toISOString().slice(0, 10)}.json`;
+      const fileName = `简单记备份-${getLocalDateStr()}.json`;
 
       // 检测是否为移动设备
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -802,7 +926,8 @@ export default function SimpleNotePage() {
         {/* Desktop calendar */}
         <div className="hidden md:block w-[280px] shrink-0 sticky top-24 self-start">
           <CalendarPanel
-            selectedDate={filterDate || selectedDate}
+            selectedDate={filterDate || todayDate}
+            todayDate={todayDate}
             onSelectDate={(date) => setFilterDate(date === filterDate ? null : date)}
             calendarMonth={calendarMonth}
             onChangeMonth={setCalendarMonth}
@@ -870,7 +995,7 @@ export default function SimpleNotePage() {
           )}
           <EntryList
             entries={entries}
-            selectedDate={selectedDate}
+            selectedDate={todayDate}
             onEdit={(e) => { setEditingEntry(e); setShowEditor(true); }}
             onNew={() => { setEditingEntry(null); setShowEditor(true); }}
             onPhotoClick={(id) => setViewingPhoto(id)}
@@ -880,19 +1005,31 @@ export default function SimpleNotePage() {
       </div>
 
       {/* Mobile calendar overlay */}
-      {showMobileCalendar && (
-        <div className="fixed inset-0 z-40 md:hidden">
+      {showMobileCalendar && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] md:hidden" data-testid="simple-note-mobile-calendar">
           <div
-            className="absolute inset-0"
-            style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+            className="site-modal-backdrop absolute inset-0"
             onClick={() => setShowMobileCalendar(false)}
           />
           <div
-            className="absolute bottom-0 left-0 right-0 p-4 rounded-t-3xl border-t animate-slide-up shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface site-modal-enter absolute bottom-0 left-0 right-0 p-4 rounded-t-3xl max-h-[86vh] overflow-y-auto"
+            style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
           >
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[var(--home-text-primary)] font-semibold text-sm">日历与备份</span>
+              <button
+                type="button"
+                onClick={() => setShowMobileCalendar(false)}
+                data-testid="simple-note-mobile-calendar-close"
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[var(--home-chip-muted-bg)] border border-[var(--home-border-subtle)] text-[var(--home-text-primary)] text-lg cursor-pointer"
+                aria-label="关闭日历抽屉"
+              >
+                ×
+              </button>
+            </div>
             <CalendarPanel
-              selectedDate={filterDate || selectedDate}
+              selectedDate={filterDate || todayDate}
+              todayDate={todayDate}
               onSelectDate={(d) => { setFilterDate(d === filterDate ? null : d); setShowMobileCalendar(false); }}
               calendarMonth={calendarMonth}
               onChangeMonth={setCalendarMonth}
@@ -942,7 +1079,8 @@ export default function SimpleNotePage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Mobile FAB */}
@@ -961,7 +1099,7 @@ export default function SimpleNotePage() {
       {showEditor && (
         <EntryEditor
           entry={editingEntry}
-          selectedDate={selectedDate}
+          selectedDate={filterDate || getLocalDateStr()}
           onSave={handleSaveEntry}
           onDelete={handleDeleteEntry}
           onClose={() => { setShowEditor(false); setEditingEntry(null); }}
@@ -972,15 +1110,14 @@ export default function SimpleNotePage() {
       )}
 
       {/* 帮助弹窗 */}
-      {showHelp && (
+      {showHelp && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="site-modal-backdrop fixed inset-0 z-[105] flex items-center justify-center p-4"
+          data-testid="simple-note-help-modal"
           onClick={() => setShowHelp(false)}
         >
           <div
-            className="rounded-2xl max-w-md w-full max-h-[80vh] overflow-y-auto p-6 border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-2xl max-w-md w-full max-h-[82vh] overflow-y-auto p-5 sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -988,7 +1125,8 @@ export default function SimpleNotePage() {
               <button
                 type="button"
                 onClick={() => setShowHelp(false)}
-                className="text-[var(--home-text-secondary)] hover:text-[var(--home-text-primary)] p-1 cursor-pointer"
+                data-testid="simple-note-help-close"
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[var(--home-chip-muted-bg)] border border-[var(--home-border-subtle)] text-[var(--home-text-primary)] hover:opacity-85 cursor-pointer"
                 aria-label="关闭帮助"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1059,7 +1197,8 @@ export default function SimpleNotePage() {
               我知道了
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </ToolShell>
   );

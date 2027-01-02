@@ -122,8 +122,7 @@ export default function ItemPanel({ show, selectedFurniture, onClose, onOpenItem
 
   return (
     <div
-      className="fixed z-[60] backdrop-blur-xl flex flex-col animate-slide-in-right bottom-0 left-0 right-0 max-h-[70vh] h-auto border-t rounded-t-2xl sm:top-16 sm:right-0 sm:left-auto sm:bottom-auto sm:w-80 sm:max-w-[85vw] sm:h-[calc(100vh-4rem)] sm:border-l sm:border-t-0 sm:rounded-none shadow-2xl"
-      style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+      className="site-modal-surface fixed z-[60] flex flex-col animate-slide-in-right bottom-0 left-0 right-0 max-h-[70vh] h-auto border-t rounded-t-2xl sm:top-16 sm:right-0 sm:left-auto sm:bottom-auto sm:w-80 sm:max-w-[85vw] sm:h-[calc(100vh-4rem)] sm:border-l sm:border-t-0 sm:rounded-none"
     >
       <div
         className="p-4 border-b flex items-center justify-between"

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface DatePickerProps {
@@ -158,23 +159,16 @@ export default function DatePicker({
         {displayText || placeholder}
       </button>
 
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal(
         <div
           ref={panelRef}
-          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center backdrop-blur-sm"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center site-modal-backdrop"
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
           <div
-            className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-xs mx-0 sm:mx-4 backdrop-blur-2xl overflow-hidden"
-            style={{
-              background: 'var(--home-modal-bg)',
-              border: '1px solid var(--home-glass-border)',
-              boxShadow: 'var(--home-card-shadow-hover)',
-              color: 'var(--home-text-primary)',
-            }}
+            className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-xs mx-0 sm:mx-4 overflow-hidden"
           >
             {/* Header */}
             <div
@@ -339,7 +333,8 @@ export default function DatePicker({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

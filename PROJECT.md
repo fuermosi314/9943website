@@ -38,8 +38,10 @@
 --home-glass-bg / --home-glass-border / --home-glass-shadow
 --home-card-bg / --home-card-shadow / --home-input-bg
 --home-btn-primary-bg / --home-btn-primary-fg
+--home-modal-backdrop / --home-modal-surface / --home-modal-bg
 --home-focus-ring / --home-error-bg / --home-error-border / --home-error-ink
 /* 兼容别名：--color-primary / --color-primary-dark / --color-bg / --color-text */
+/* 全站弹窗统一类：.site-modal-backdrop（全屏遮罩 + blur(6px)）与 .site-modal-surface（实色高不透明双主题面板底，防透字） */
 ```
 
 ### 背景效果
@@ -137,10 +139,10 @@
 │   ├── CardTransitionOverlay.tsx # 全站卡片 FLIP 展开全屏转场与返回轻淡出层（挂载于 app/layout.tsx，支持 reduced-motion 自动降级与超时兜底）
 │   ├── TechTitle.tsx        # 全站共享科技感矢量字形标题（首页主标题 + <ToolShell> 子页顶栏复用，移除尺寸小字、非对称校准选框居中留白）
 │   ├── ToolShell.tsx        # 二期统一子页壳层（纯 CSS 静雾双主题底 + 固定防碰撞毛玻璃顶栏 + TechTitle + 玫瑰红收藏按钮 + 皮肤/明暗快切）
-│   ├── BackButton.tsx       # 统一双主题返回按钮（?from=search|favorites|history 优先，其余回跳 /?category=<分类>）
+│   ├── BackButton.tsx       # 统一双主题返回按钮（优先按 9943-home-return-state 匹配当前路径恢复首页来源分类/搜索词/滚动位，直接访问时回跳 /?category=<分类>）
 │   ├── FullscreenButton.tsx # 双主题全屏切换按钮
-│   ├── CategorySelector.tsx # 双主题玻璃态分类选择器（含 document.body Portal 弹窗）
-│   ├── DatePicker.tsx       # 双主题玻璃态日期选择器
+│   ├── CategorySelector.tsx # 双主题玻璃态分类选择器（document.body Portal 弹窗 z-[115] + .site-modal-surface）
+│   ├── DatePicker.tsx       # 双主题玻璃态日期选择器（document.body Portal 弹窗 z-[115] + .site-modal-surface）
 │   ├── TopicInput.tsx       # [爆款开头] 主题输入框
 │   ├── PlatformSelector.tsx # [爆款开头] 平台选择器
 │   ├── ContentTypeSelector.tsx # [爆款开头] 内容类型选择
@@ -151,8 +153,9 @@
 │   └── tianjige/            # [天机阁] 3D 相关组件
 ├── lib/
 │   ├── site-prefs.ts        # 全站双皮肤/主题与自定义指针偏好契约与序列化工具
+│   ├── home-return-state.ts # 首页→子页→返回来源状态（分类/搜索词/滚动位/目标路径 + 30min TTL）共享读写与回跳 URL 解析
 │   ├── tools.ts             # 工具数据定义 + 分类 + 搜索
-│   ├── faq.ts               # 客服问答知识库（120 条，供 AI 客服的 system prompt 使用）
+│   ├── faq.ts               # 客服问答知识库（119 条，供 AI 客服的 system prompt 使用）
 │   ├── site-features.ts     # 网站工具的功能特点（详情页 + AI 客服知识源）
 │   ├── types.ts             # TypeScript 类型
 │   ├── prompts.ts           # DeepSeek 提示词模板
@@ -212,7 +215,9 @@
 ## 5. 关键设计规则
 
 ### 5.1 导航返回逻辑
-**状态**: 已修复。使用 `BackButton` 组件统一处理，传入 `category` 参数即可跳转到 `/?category=xxx`。
+**状态**: 已修复并升级来源闭环。使用 `BackButton` + `lib/home-return-state.ts` 统一处理：
+- 从首页（全部/收藏/历史/任意分类/搜索结果）进入站内工具页时，写入 `sessionStorage['9943-home-return-state']`（含来源分类、`targetPath`、搜索词、`scrollY`、30min TTL）；点 `<BackButton>` 或浏览器后退均精准恢复原分类、搜索词与滚动位置，并保证首页搜索框/分类高亮/结果网格三者严格一致。
+- 直接 URL 访问工具页或无匹配来源记录时，自动回退至工具所属分类 `/?category=<category>`。
 
 **所有工具页面和新增工具都必须使用 `BackButton` 返回。**
 
@@ -234,8 +239,9 @@
 ### 5.6 工具页面布局规范（二期 `<ToolShell>` 标准）
 新接入二期双主题的工具页面统一由 `components/ToolShell.tsx` 包裹，包含：
 - 纯 CSS 轻光雾静态双主题背景（严禁引入 WebGL `<canvas>`）
-- 统一固定毛玻璃顶栏（左侧 `BackButton` 返回上级分类 + 居中标题 + 右侧「皮肤快切 + 明暗快切 + `FullscreenButton`」）
+- 统一固定毛玻璃顶栏（左侧 `BackButton` 返回来源或上级分类 + 居中标题 + 右侧「皮肤快切 + 明暗快切 + `FullscreenButton`」）
 - 双主题玻璃卡片（`.glass-card`）与外层 `:focus-within` 柔光输入壳（`.site-focus-shell`），正文/标签满足 WCAG AA >= 4.5:1
+- **弹窗防透字与全屏 Portal 规范**：因 `<ToolShell>` 内容区位于 `<main className="relative z-10">` 内，全站所有弹窗/抽屉/确认框均须经 `createPortal(..., document.body)` 提升至 `z-[100]+`（高于顶栏 `z-50` 与全局客服 `z-40`/`z-[95]`；嵌套于编辑器内的 `CategorySelector` / `DatePicker` 为 `z-[115]`），并统一使用 `.site-modal-backdrop` + `.site-modal-surface`（实色 `--home-modal-surface` 托底叠加渐变，严禁将渐变变量写进 `backgroundColor` 导致透明透字）
 - 底部留足避让空间，不与全站右下角玻璃客服悬浮球重叠
 
 ### 5.7 上传交互规范
@@ -382,7 +388,9 @@ const { isDragging, dropProps } = useFileUpload({
 - 日历侧栏 + 列表布局，响应式（桌面端分栏，移动端切换）
 - 全屏编辑器：日期、心情、文字、照片
 - 数据备份/恢复：一键导出全部数据为 JSON（含 entries + 照片 base64），导入为合并模式（按 id 去重、只添加新条目）
-- localStorage 键名：无（使用 IndexedDB）
+- localStorage 键名：`simple-note-draft-new` / `simple-note-draft-<entryId>`（1s 防抖草稿，新建态恢复）；正式日记数据与照片使用 IndexedDB
+- 编辑器与浮层：`EntryEditor`、`PhotoViewer`、帮助弹窗与移动端日历抽屉经 `createPortal(..., document.body)` 挂载至 `z-[100]+`（脱离 `<ToolShell>` `<main z-10>` 层叠上下文，使用 `.site-modal-backdrop` + `.site-modal-surface` 防透字且覆盖顶栏与 AI 按钮）；编辑器顶/底部常驻「取消 / 保存」安全区操作栏，移动端日历抽屉配备显式标题关闭按钮
+- 本地日期一致性：日历今日高亮、新建默认日期、导出备份文件名与列表分组渲染均基于本地 `YYYY-MM-DD` 数值解析（零 `toISOString().slice(0, 10)` 与 `new Date("YYYY-MM-DD")` UTC 偏移），兼容跨午夜自动同步及历史记录无损读取
 
 ### 7.8 高速下载 (fast-download)
 - 多线程并行下载工具，支持 HTTP/HTTPS 直链
@@ -512,7 +520,7 @@ const { isDragging, dropProps } = useFileUpload({
 - **交互功能**: 拖拽框选 / 8 手柄调整大小 / 拖拽选区移动 / 三分线辅助网格 / 宽高比锁定
 - **5 个宽高比预设按钮**: 自由 / 1:1 / 4:3 / 16:9 / 9:16（竖屏）
 - **双向同步**: 拖拽选区 ↔ 四个数字输入框（X/Y/宽/高）实时同步，实现精确裁剪
-- Canvas 裁剪输出，支持 PNG/JPG/WebP 下载
+- Canvas 裁剪输出，按原图格式（PNG/JPG/WebP）导出下载
 - 移动端触摸操作支持
 
 ### 7.14 VALORANT 灵敏度生成器（已下线）
@@ -556,7 +564,7 @@ const { isDragging, dropProps } = useFileUpload({
 - **实时最新**: Steam（官方 CDN 固定别名，与官网 about 页同文件）、网易UU远程（官方 302 接口）、
   TreeSize 便携版与安装版（官网无版本号 URL）、IDM（抓官网页面）、aria2（GitHub latest，API 每小时刷新）
 - **自动获取**: Everything（`/api/voidtools-release` 抓官网 1.4.x 稳定版，每小时刷新，兜底 1.4.1.1032）、
-  Watt Toolkit（浏览器直接请求 Gitee latest，兜底 3.1.0）
+  Watt Toolkit（经 `/api/steampp-release` 拉取 GitHub Releases latest，1h ISR 缓存 + `github-web` 网页回退，兜底 `3.4.0`）
 - **注意**: Everything 两个「便携版」指向 `.zip` 便携包，不是 `.Lite-Setup.exe`（后者是精简安装版）
 - **注意**: TreeSize 安装版必须用 `TreeSizeFreeSetup.exe`（官网当前主安装包）；
   `TreeSizeFreeSetup_x86.exe` 是 2021 年的 32 位旧版
@@ -601,13 +609,15 @@ const { isDragging, dropProps } = useFileUpload({
 | `fast-dl-aria2-path-hint` | fast-download 页面 | aria2 搜索路径提示 | 无 |
 | `tianjige-guide-seen` | tianjige 页面 | 首次使用引导已读标记 | 无 |
 | `tianjige-last-backup` | tianjige 页面 | 上次导出备份的时间戳（超 24 小时提醒备份） | 无 |
+| `simple-note-draft-new` | simple-note 页面 | 新建日记 1s 防抖草稿（保存或清除后移除） | 无 |
+| `simple-note-draft-<entryId>` | simple-note 页面 | 编辑日记 1s 防抖草稿（保存或删除条目时移除） | 无 |
 
 > 注意：`lib/storage.ts` 的键名仍保留 `ai-hook-lab-` 前缀（从 Ai Hook Lab 迁移而来）
 
 ### sessionStorage 键名汇总
 | 键名 | 来源 | 用途 | 生命周期 |
 |------|------|------|----------|
-| `9943-home-return-state` | HomeShowcase.tsx | 站内工具页返回首页时的分类、搜索词与滚动位置记忆（仅站内非外链直跳写入；带 30 分钟 TTL；不覆盖直接访问的不同 `?category=` URL） | 会话内（用后清理 / 30 分钟过期） |
+| `9943-home-return-state` | `lib/home-return-state.ts` / `HomeShowcase.tsx` / `BackButton.tsx` | 站内工具页返回首页（含点 `<BackButton>` 与浏览器后退）时的来源分类、`targetPath`、搜索词与滚动位置记忆（仅站内非外链直跳写入；带 30 分钟 TTL；无匹配记录或直接访问不同 `?category=` URL 时不覆盖） | 会话内（用后清理 / 30 分钟过期） |
 
 ### IndexedDB 数据库
 | 数据库 | 来源 | 用途 |
@@ -716,7 +726,7 @@ lang: 'zh-CN'
 
 ### 风格一致性：
 - 全站已统一采用双皮肤 × 浅/深双主题底座（默认晴空天蓝 / 深海星夜，可选森氧雾青），通过 `app/layout.tsx` 全路由 pre-hydration 脚本 + `SiteThemeProvider` 同步，严禁回退暖橙（`#fb6400`/`#ff8c00`）与旧深蓝黑（`#0a0a1a`）
-- 子工具页统一接入 `components/ToolShell.tsx`（Batch 0 已完成 `/feedback`、`/tools/word-count`、`/tools/site/[slug]`，其余 30 个子页按 Batch 1–4 推进）
+- 全部 33 个子工具路由与 `/feedback` 均已统一接入 `components/ToolShell.tsx`（二期全站双主题换皮已全面收官），重型画布页（`tianjige` / `earth-cannon`）通过 `flush` 保留沉浸暗色画布并挂载 `.native-cursor` 让位原生光标
 - 新增/变更工具须同步维护 `lib/tools.ts`、`lib/site-features.ts`、`lib/faq.ts` 及首页联动文件 `components/home/homeToolMeta.ts`、`homeToolIcons.ts`、`homeSearch.ts`
 
 ---
@@ -733,7 +743,7 @@ lang: 'zh-CN'
 - [x] **【最高优先级】网站智能客服（AI 问答助手）** —— **已完成并端到端实测**
   - **需求**：网站右下角提供 AI 客服，访客可就"有哪些工具、怎么用、为什么失败"提问，AI 依据站内知识作答
   - **技术方案（已论证，不引入外部平台）**：不使用 Coze / 毕昇等平台，直接在现有项目内实现
-    - [x] `lib/faq.ts` — 问答文档（121 条）
+    - [x] `lib/faq.ts` — 问答文档（119 条）
     - [x] `app/api/chat/route.ts` — 调用 DeepSeek，注入知识
     - [x] `components/SiteGlassAssistant.tsx` — 全站通用双形态玻璃 AI 客服，挂载于 `app/layout.tsx`（取代旧版 `ChatWidget.tsx`）
   - **知识来源（三份，全部全量注入 system prompt）**：
@@ -741,7 +751,7 @@ lang: 'zh-CN'
        **`keywords` 必须一起注入**：它是按「用户会怎么问」写的口语化说法，
        不注入的话「图片变小」「查字数」这类提问匹配不上工具名，会白白掉进兜底话术
     2. `lib/faq.ts` 问答文档
-    3. `lib/site-features.ts` 的 `siteFeatures` —— 25 个外部站点的功能特点。
+    3. `lib/site-features.ts` 的 `siteFeatures` —— 24 个键（23 个外部站点 + `steampp`）的功能特点。
        它原本只给详情页渲染用，客服答不出「那个站能做什么」；抽成 lib 模块的原因见下
   - **维护义务（易漏）**：新增 / 改动 / 删除工具后，除 `lib/tools.ts` 和本文件外，
     **必须回头核对 `lib/faq.ts`**。工具目录是**全量注入**的，漏更新会出现最尴尬的状态 ——
@@ -753,8 +763,8 @@ lang: 'zh-CN'
     `app/tools/site/[slug]/client.tsx` 里，那是个带 `'use client'` 的模块 ——
     服务端路由 import 它拿到的是客户端引用，读不到实际的值。要同时喂给详情页和客服，
     只能抽到 `lib/site-features.ts`。**新增外部网站时，功能特点加在这个文件里**
-  - **知识体积（2027-01-02 `48执行` 下线失效外站后实测）**：工具目录（55 个）5,050 字符 + FAQ（120 条）15,920 字符 +
-    外部网站功能特点（24 个）2,401 字符 = **23,371 字符**（上一轮 `36执行` 为 23,751）。
+  - **知识体积（2027-01-02 `51执行` 补齐搜索别名后实测）**：工具目录（55 个）5,173 字符 + FAQ（119 条）15,877 字符 +
+    外部网站功能特点（24 个键）2,401 字符 = **23,451 字符**（含 `KNOWLEDGE` 章节头共 23,580 字符；上一轮 `50执行` 为 23,320 / 23,449）。
     **注意这个数字极易过时**：每次增删 FAQ 条目都要重算，见下方「知识体积维护」
   - **关键结论**：**不需要向量数据库 / RAG**；全量注入 system prompt 反而更准（不会漏召），成本极低
   - **system prompt 的 12 条硬性规则**（`app/api/chat/route.ts`）：只依据资料回答、禁止编造；
@@ -970,6 +980,11 @@ lang: 'zh-CN'
   - `42–45执行`：精修全站 `TechTitle` 字号、舒适字距与非对称上下居中选框留白；加固 `<ToolShell>` 窄内容页顶栏宽度保底（`max-w-4xl`）与 `overflow-x-clip` 防碰撞布局；精简 `HomeSettingsPanel`（更名「自定义指针」、移除手动「省电 / 简洁背景模式」开关及全部 `forceCssDowngrade` 引用，保留移动端 `<1024px` 与 `prefers-reduced-motion` 自动降级）；打通「首页搜索 → 点进子页 (`?from=search`) → 返回还原搜索词与结果列表并自动清理 URL」完整闭环
   - `46执行`：全量拉取并校验网站工具真实官方图标本地化存至 `public/site-icons/`（彻底摒弃外链 favicon 服务），首页卡片（优先 `nativeImageSrc`）、`/tools/site/[slug]` 与 5 个官方下载页全面对齐透明底圆角高清呈现
   - `47–48执行`：全站下载链与 24 外站连通性实测体检，修复 `app/tools/steam/client.tsx` 已 404 的旧 macOS `Steam.dmg`（三端升级至 `cdn.fastly.steamstatic.com`）；Watt Toolkit (`app/tools/steampp/client.tsx`) 彻底弃用 Gitee，新增 1h ISR 缓存接口 `app/api/steampp-release/route.ts`（GitHub API → GitHub Web `releases/latest` + `expanded_assets` 回退 → `v3.4.0` AOT 兜底），并排提供「高速下载」（`/tools/fast-download?url=...`）与「GitHub 直连」；下线实测 403 失效的 VALORANT 灵敏度生成器外站（全站工具数 `56 → 55`，重算三源知识库体积为 **23,371 字符**，28 个网站图标位于 `public/site-icons/`），通过全量构建与四大硬雷区终审后推送上线
+- [x] **50执行（P0 简单记编辑器遮挡修复、首页 28 图标空闲预加载、高清软件标升级与文案拉齐，2027-01-02）** —— 零新增依赖完成：
+  - 修复 `/tools/simple-note` `EntryEditor`（及 `PhotoViewer` / 帮助弹窗 / 移动端日历）位于 `<ToolShell>` `<main relative z-10>` 内导致顶栏「取消 / 保存」被 `z-50` 顶栏遮挡的 P0 回归：改为 `createPortal(..., document.body)` 脱离层叠上下文（`z-[100]`），并在编辑器底部增设常驻双主题「取消 / 保存日记」操作栏；同步完成其余 32 个子页 `<ToolShell>` 顶栏速查确认无漏按钮
+  - `HomeShowcase` 首屏后通过 `requestIdleCallback`（降级 `setTimeout(..., 600)`）分批去重静默预加载全部 28 个 `/site-icons/*` 本地原生图标，消除桌面首次悬停延迟与闪烁
+  - 将 `treesize`（旧 48px JAM 文字标）与 `steam`（旧灰底方标）替换为高清透明底矢量 SVG 软件原生标（`treesize.svg`、`steam.svg`），将 `everything` 从 29KB 多帧 `.ico` 提取升级为原生 256×256 `everything.png`（4.8KB），核查确认 `steampp.png`（128×128）与 `uuremote.ico`（64×64）均为清晰软件原生标
+  - 清理 `lib/faq.ts`、`lib/tools.ts`、`components/home/homeToolMeta.ts` 与 `PROJECT.md` 滞后口径（三源知识库重算为 **23,320 字符**：55 工具 / 119 FAQ / 24 外站键）
 - [ ] 右上角在线人数功能（计划接入实时统计）
 - [ ] Git 上传 + Vercel 部署
 - [ ] 开发工具分类的工具补充

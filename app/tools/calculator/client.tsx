@@ -2,6 +2,7 @@
 import { useToolHistory } from '@/lib/useToolHistory';
 
 import { useState, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Calculator, HelpCircle, X } from 'lucide-react';
 import ToolShell from '@/components/ToolShell';
 
@@ -497,22 +498,16 @@ export default function CalculatorPage() {
   );
 
   const HelpModal = () => {
-    if (!showHelp) return null;
+    if (!showHelp || typeof document === 'undefined') return null;
     const data = helpData[mode];
-    return (
+    return createPortal(
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center backdrop-blur-sm p-4"
-        style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 site-modal-backdrop"
         onClick={() => setShowHelp(false)}
+        data-testid="calculator-help-modal"
       >
         <div
-          className="backdrop-blur-2xl rounded-2xl w-full max-w-md max-h-[80vh] overflow-hidden"
-          style={{
-            background: 'var(--home-modal-bg)',
-            border: '1px solid var(--home-glass-border)',
-            boxShadow: 'var(--home-card-shadow-hover)',
-            color: 'var(--home-text-primary)',
-          }}
+          className="site-modal-surface rounded-2xl w-full max-w-md max-h-[80vh] overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           <div
@@ -556,7 +551,8 @@ export default function CalculatorPage() {
             ))}
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   };
 

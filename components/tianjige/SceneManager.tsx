@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Scene } from '@/lib/tianjige-db';
 import { useFileUpload } from '@/lib/useFileUpload';
 
@@ -76,7 +77,7 @@ export default function SceneManager({
     onReject: (msg) => showFeedback('error', msg),
   });
 
-  if (!show) return null;
+  if (!show || typeof document === 'undefined') return null;
 
   const showFeedback = (type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
@@ -111,17 +112,15 @@ export default function SceneManager({
     setPendingImportFile(null);
   };
 
-  return (
+  return createPortal(
     <>
       {/* Scene Manager Modal */}
       <div
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-        style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+        className="site-modal-backdrop fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4"
         onClick={onClose}
       >
         <div
-          className="rounded-t-2xl sm:rounded-2xl border w-full max-w-lg max-h-[78vh] overflow-y-auto p-4 shadow-2xl"
-          style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+          className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[78vh] overflow-y-auto p-4"
           onClick={e => e.stopPropagation()}
         >
           <div className="flex justify-between items-center mb-4">
@@ -338,12 +337,10 @@ export default function SceneManager({
       {/* Export confirmation */}
       {showExportConfirm && (
         <div
-          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="site-modal-backdrop fixed inset-0 z-[104] flex items-end sm:items-center justify-center sm:p-4"
         >
           <div
-            className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm"
           >
             <div className="p-5">
               <h3 className="text-[var(--home-text-primary)] text-lg font-bold mb-2">导出全部数据</h3>
@@ -375,12 +372,10 @@ export default function SceneManager({
       {/* Import mode selection */}
       {showImportMode && (
         <div
-          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="site-modal-backdrop fixed inset-0 z-[104] flex items-end sm:items-center justify-center sm:p-4"
         >
           <div
-            className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm"
           >
             <div className="p-5">
               <h3 className="text-[var(--home-text-primary)] text-lg font-bold mb-2">选择导入模式</h3>
@@ -419,7 +414,7 @@ export default function SceneManager({
 
       {/* Feedback toast */}
       {feedback && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[70]">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[115]">
           <div
             className={`px-4 py-2 rounded-xl text-sm font-medium shadow-lg border ${
               feedback.type === 'success'
@@ -435,12 +430,10 @@ export default function SceneManager({
       {/* Scene Editor Modal */}
       {showSceneEditor && editingSceneId && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm sm:p-4"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="site-modal-backdrop fixed inset-0 z-[102] flex items-end sm:items-center justify-center sm:p-4"
         >
           <div
-            className="rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm border shadow-2xl"
-            style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+            className="site-modal-surface rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm"
           >
             <div
               className="p-5 border-b flex items-center justify-between"
@@ -556,6 +549,7 @@ export default function SceneManager({
           </div>
         </div>
       )}
-    </>
+    </>,
+    document.body
   );
 }

@@ -38,7 +38,7 @@ export default function TreesizePage() {
             data-testid="tool-hero-icon"
             data-icon-kind="native-image"
           >
-            <img src="/site-icons/treesize.ico" alt="TreeSize" className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm" />
+            <img src="/site-icons/treesize.svg" alt="TreeSize" className="w-20 h-20 object-contain rounded-2xl drop-shadow-sm" />
           </div>
           <h2 className="text-2xl font-bold text-[var(--home-text-primary)] mb-2">TreeSize Free</h2>
           <p className="text-[var(--home-text-secondary)] text-sm">专业磁盘空间分析工具，快速找出大文件</p>

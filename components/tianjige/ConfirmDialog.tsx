@@ -1,5 +1,7 @@
 'use client';
 
+import { createPortal } from 'react-dom';
+
 interface ConfirmDialogProps {
   message: string;
   onConfirm: () => void;
@@ -7,14 +9,14 @@ interface ConfirmDialogProps {
 }
 
 export default function ConfirmDialog({ message, onConfirm, onCancel }: ConfirmDialogProps) {
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center backdrop-blur-sm p-4"
-      style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+      className="fixed inset-0 z-[112] flex items-center justify-center p-4 site-modal-backdrop"
     >
       <div
-        className="rounded-2xl max-w-sm w-full border shadow-2xl p-5"
-        style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+        className="site-modal-surface rounded-2xl max-w-sm w-full p-5"
       >
         <p className="text-[var(--home-text-primary)] text-sm mb-5">{message}</p>
         <div className="flex gap-3">
@@ -34,6 +36,7 @@ export default function ConfirmDialog({ message, onConfirm, onCancel }: ConfirmD
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

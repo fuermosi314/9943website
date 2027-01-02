@@ -84,8 +84,7 @@ export default function HomeCommandModal({
           aria-modal="true"
           aria-label="快捷工具检索"
           data-testid="home-command-modal"
-          className="fixed inset-0 z-50 flex items-start justify-center pt-[13vh] px-4 backdrop-blur-md"
-          style={{ backgroundColor: 'var(--home-modal-backdrop)' }}
+          className="fixed inset-0 z-[100] flex items-start justify-center pt-[13vh] px-4 site-modal-backdrop"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: -10 }}
@@ -94,12 +93,7 @@ export default function HomeCommandModal({
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleKeyDown}
-            className="w-full max-w-xl rounded-[24px] overflow-hidden backdrop-blur-2xl"
-            style={{
-              background: 'var(--home-modal-bg)',
-              border: '1px solid var(--home-glass-border)',
-              boxShadow: 'var(--home-card-shadow-hover)',
-            }}
+            className="site-modal-surface w-full max-w-xl rounded-[24px] overflow-hidden"
           >
             {/* Search Input Header */}
             <div

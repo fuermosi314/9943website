@@ -42,8 +42,7 @@ export default function SearchBar({ searchQuery, searchResults, onSearch, onSele
 
       {hasQuery && searchResults.length === 0 && (
         <div
-          className="mt-1 border rounded-xl p-4 text-center shadow-xl backdrop-blur-xl"
-          style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+          className="site-modal-surface mt-1 rounded-xl p-4 text-center"
         >
           <p className="text-[var(--home-text-secondary)] text-sm">未找到匹配的物品</p>
         </div>
@@ -51,8 +50,7 @@ export default function SearchBar({ searchQuery, searchResults, onSearch, onSele
 
       {searchResults.length > 0 && (
         <div
-          className="mt-1 border rounded-xl max-h-[min(240px,50vh)] overflow-y-auto shadow-xl backdrop-blur-xl"
-          style={{ backgroundColor: 'var(--home-modal-bg)', borderColor: 'var(--home-border-strong)' }}
+          className="site-modal-surface mt-1 rounded-xl max-h-[min(240px,50vh)] overflow-y-auto"
         >
           {searchResults.map((r, i) => (
             <button
